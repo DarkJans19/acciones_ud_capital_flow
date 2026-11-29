@@ -13,8 +13,8 @@ services:
     autoDeploy: true
     branch: main
     healthCheckPath: /health
-    # Runs with the service env vars before uvicorn starts.
-    preDeployCommand: alembic upgrade head
+    # Free tier has no pre-deploy hook, so migrations run at container start
+    # (see docker-entrypoint.sh) before uvicorn.
     envVars:
       # --- Runtime ---
       - key: APP_NAME

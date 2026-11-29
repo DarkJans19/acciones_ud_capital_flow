@@ -6,6 +6,7 @@
 !uv.lock
 !README.md
 !alembic.ini
+!docker-entrypoint.sh
 !src/
 !src/**
 !migrations/
