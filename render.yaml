@@ -1,0 +1,93 @@
+# Render Blueprint for the Acciones UD backend (free tier).
+# Front-end lives on Vercel and proxies /api/v1/* here via Next.js rewrites,
+# so browser and API share an origin and the Secure/SameSite=lax cookies work.
+#
+# Secrets are declared with `sync: false`: Render prompts for them in the
+# dashboard and never stores them in git. Fill them once per environment.
+services:
+  - type: web
+    name: acciones-ud-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true
+    branch: main
+    healthCheckPath: /health
+    # Runs with the service env vars before uvicorn starts.
+    preDeployCommand: alembic upgrade head
+    envVars:
+      # --- Runtime ---
+      - key: APP_NAME
+        value: Acciones UD API
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+
+      # --- Database (Supabase Session Pooler :5432, ssl=require) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+
+      # --- Auth / security ---
+      - key: JWT_SECRET
+        sync: false
+      - key: TOTP_ENCRYPTION_KEY
+        sync: false
+      - key: ACCESS_TOKEN_TTL_SECONDS
+        value: "900"
+      - key: REFRESH_TOKEN_TTL_SECONDS
+        value: "604800"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: COOKIE_DOMAIN
+        sync: false
+
+      # --- CORS: your Vercel origin (proxy still needs this for preflight) ---
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+      # --- Alpaca (OAuth client_credentials) ---
+      - key: CLIENT_ID
+        sync: false
+      - key: CLIENT_SECRET
+        sync: false
+      - key: ALPACA_AUTH_URL
+        value: https://authx.sandbox.alpaca.markets
+      - key: ALPACA_BROKER_BASE_URL
+        value: https://broker-api.sandbox.alpaca.markets
+      - key: ALPACA_DATA_BASE_URL
+        value: https://data.sandbox.alpaca.markets
+      - key: ALPACA_STREAM_BASE_URL
+        value: wss://stream.data.sandbox.alpaca.markets
+      - key: ALPACA_DATA_FEED
+        value: iex
+
+      # --- Stripe (sandbox) ---
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_MONTHLY_ID
+        sync: false
+      - key: STRIPE_PRICE_ANNUAL_ID
+        sync: false
+      - key: STRIPE_CHECKOUT_SUCCESS_URL
+        sync: false
+      - key: STRIPE_CHECKOUT_CANCEL_URL
+        sync: false
+
+      # --- Notifications ---
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
