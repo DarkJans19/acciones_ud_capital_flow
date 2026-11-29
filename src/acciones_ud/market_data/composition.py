@@ -40,6 +40,7 @@ from acciones_ud.market_data.adapters.outbound.persistence.user_profile_reader i
 from acciones_ud.market_data.adapters.outbound.persistence.watchlist_repository import (
     WatchlistRepository,
 )
+from acciones_ud.market_data.adapters.outbound.senders.brevo import BrevoEmailSender
 from acciones_ud.market_data.adapters.outbound.senders.log import (
     LogEmailSender,
     LogTelegramSender,
@@ -111,11 +112,19 @@ def _override(request: Request, name: str) -> Any:
 def build_senders(settings: Any) -> list[ChannelSender]:
     """Pick a real sender per external channel when its configuration is set.
 
-    Email uses SMTP when SMTP_HOST is set, Telegram uses the Bot API when
-    TELEGRAM_BOT_TOKEN is set; otherwise each logs. SMS is always simulated (A3).
+    Email prefers the Brevo HTTPS API when BREVO_API_KEY is set (works where
+    outbound SMTP is blocked), falls back to SMTP when SMTP_HOST is set, and
+    otherwise logs. Telegram uses the Bot API when TELEGRAM_BOT_TOKEN is set;
+    otherwise it logs. SMS is always simulated (A3).
     """
     email: ChannelSender
-    if settings.smtp_host:
+    if settings.brevo_api_key:
+        email = BrevoEmailSender(
+            api_key=settings.brevo_api_key.get_secret_value(),
+            from_addr=settings.brevo_from or settings.smtp_from or "no-reply@acciones-ud",
+            from_name=settings.brevo_from_name,
+        )
+    elif settings.smtp_host:
         email = SmtpEmailSender(
             host=settings.smtp_host,
             port=int(settings.smtp_port or 587),

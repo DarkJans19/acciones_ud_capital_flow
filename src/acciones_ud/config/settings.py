@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
     smtp_from: str | None = None
+    brevo_api_key: SecretStr | None = None
+    brevo_from: str | None = None
+    brevo_from_name: str = "Acciones UD"
     telegram_bot_token: SecretStr | None = None
     log_level: str = "INFO"
 
