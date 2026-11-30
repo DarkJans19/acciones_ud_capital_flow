@@ -104,6 +104,7 @@ class Snapshot:
     bid_size: int | None = None
     ask_size: int | None = None
     daily_volume: int | None = None
+    previous_close: Decimal | None = None
     quote_updated_at: datetime | None = None
     feed: str = "iex"
 

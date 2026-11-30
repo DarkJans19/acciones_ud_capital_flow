@@ -46,9 +46,11 @@ def from_snapshot(document: dict[str, Any], feed: str = "iex") -> Snapshot:
     trade = document.get("latestTrade")
     quote = document.get("latestQuote")
     bar = document.get("dailyBar")
+    previous_bar = document.get("prevDailyBar")
     trade_doc = trade if isinstance(trade, dict) else {}
     quote_doc = quote if isinstance(quote, dict) else {}
     bar_doc = bar if isinstance(bar, dict) else {}
+    previous_doc = previous_bar if isinstance(previous_bar, dict) else {}
     return Snapshot(
         last_trade_price=_decimal(trade_doc.get("p")),
         bid_price=_decimal(quote_doc.get("bp")),
@@ -56,6 +58,7 @@ def from_snapshot(document: dict[str, Any], feed: str = "iex") -> Snapshot:
         bid_size=_integer(quote_doc.get("bs")),
         ask_size=_integer(quote_doc.get("as")),
         daily_volume=_integer(bar_doc.get("v")),
+        previous_close=_decimal(previous_doc.get("c")),
         quote_updated_at=_later(
             instant(quote_doc.get("t")),
             instant(trade_doc.get("t")),

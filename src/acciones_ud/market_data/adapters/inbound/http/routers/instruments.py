@@ -8,6 +8,7 @@ from acciones_ud.market_data.adapters.inbound.http.schemas.instruments import (
     AssetDetailOut,
     CandlesOut,
     DepthOut,
+    ExplorerPageOut,
     InstrumentOut,
     QuoteOut,
     SearchOut,
@@ -42,6 +43,28 @@ async def search(
         page_size=page_size,
         total=total,
         results=[InstrumentOut.of(item) for item in results],
+    )
+
+
+@router.get(
+    "/explorer",
+    response_model=ExplorerPageOut,
+    responses=error_responses(401, 403, 422, 502, 503),
+)
+async def explorer(
+    request: Request,
+    user: MarketReader,
+    q: str = Query(
+        "",
+        description="Optional symbol prefix or name fragment, up to 50 characters.",
+    ),
+    page: int = Query(1, ge=1),
+    exchange: str | None = Query(None),
+) -> ExplorerPageOut:
+    from acciones_ud.market_data.composition import explorer_service
+
+    return ExplorerPageOut.of(
+        await explorer_service(request).explore(q, exchange, page)
     )
 
 

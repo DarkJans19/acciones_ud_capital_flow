@@ -14,6 +14,14 @@ def normalize_query(raw: str) -> str:
     return value
 
 
+def normalize_optional_query(raw: str) -> str:
+    """Explorer query: an empty value means "list the catalog from the start"."""
+    value = raw.strip()
+    if len(value) > MAX_QUERY_LENGTH:
+        raise AppError(422, ErrorCode.VALIDATION_ERROR, "Invalid field: q")
+    return value
+
+
 def rank_group(instrument: Instrument, query: str) -> int | None:
     symbol = instrument.symbol.lower()
     needle = query.lower()

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from acciones_ud.market_data.application.candles import CandleView
 from acciones_ud.market_data.application.depth import DepthView
+from acciones_ud.market_data.application.explorer import ExplorerAsset, ExplorerView
 from acciones_ud.market_data.application.quotes import QuoteView
 from acciones_ud.market_data.domain.entities import Bar, Instrument, Market
 
@@ -47,6 +48,60 @@ class SearchOut(BaseModel):
     page_size: int
     total: int
     results: list[InstrumentOut]
+
+
+class ExplorerAssetOut(BaseModel):
+    symbol: str
+    name: str
+    exchange: str
+    tradable: bool
+    price: Decimal | None
+    change_ratio: Decimal | None
+    as_of: datetime | None
+    feed: str
+    is_delayed: bool
+    is_stale: bool
+
+    @classmethod
+    def of(cls, asset: ExplorerAsset) -> "ExplorerAssetOut":
+        return cls(
+            symbol=asset.instrument.symbol,
+            name=asset.instrument.name,
+            exchange=asset.instrument.exchange,
+            tradable=asset.instrument.tradable,
+            price=asset.price,
+            change_ratio=asset.change_ratio,
+            as_of=asset.freshness.as_of,
+            feed=asset.freshness.feed,
+            is_delayed=asset.freshness.is_delayed,
+            is_stale=asset.freshness.is_stale,
+        )
+
+
+class ExplorerPageOut(BaseModel):
+    results: list[ExplorerAssetOut]
+    markets: list[MarketOut]
+    total: int
+    page: int
+    page_size: int
+    retrieved_at: datetime
+    market_open: bool | None
+    quotes_unavailable: bool
+    source: str = "alpaca"
+    currency: str = "USD"
+
+    @classmethod
+    def of(cls, view: ExplorerView) -> "ExplorerPageOut":
+        return cls(
+            results=[ExplorerAssetOut.of(asset) for asset in view.assets],
+            markets=[MarketOut.of(market) for market in view.markets],
+            total=view.total,
+            page=view.page,
+            page_size=view.page_size,
+            retrieved_at=view.retrieved_at,
+            market_open=view.market_open,
+            quotes_unavailable=view.quotes_unavailable,
+        )
 
 
 class AssetDetailOut(BaseModel):

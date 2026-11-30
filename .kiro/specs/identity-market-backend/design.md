@@ -745,6 +745,7 @@ All REST paths are prefixed with `/api/v1`; the WebSocket path is `/ws/v1/market
 | GET | `/users/preferences/orders` | user | `account:manage` | – | 200 `OrderControlsOut {default_order_type, daily_order_limit, high_order_threshold_usd, extra_confirmation}` | – | 9.3, 9.4 |
 | PUT | `/users/preferences/orders` | user | `account:manage` | `OrderControlsIn` (all 4 fields) | 200 `OrderControlsOut` | – | 9.1, 9.2, 9.6 |
 | PUT | `/users/me/telegram` | user | `account:manage` | `{chat_id: string \| null}` | 200 `{chat_id}` | – | supports 7.5 |
+| GET | `/users/me/telegram` | user | `account:manage` | – | 200 `{chat_id: string \| null}` (current linked chat) | – | supports 7.5 |
 | PUT | `/users/me/interests` | user | `account:manage` | `{interests: string[1..20], level: "beginner" \| "experienced"}` | 200 `{interests, level}` | – | 11.1, 11.2 |
 | POST | `/users/me/mfa/recovery-codes` | user | – | – | 200 `{recovery_codes: string[10]}` | 409 `MFA_NOT_ENROLLED` | 18.7, 18.8 |
 | GET | `/users/me/sessions` | user | – | – | 200 `[SessionOut {session_id, user_agent, ip_address, created_at, last_used_at, current}]` | – | 4.3 |
@@ -1764,3 +1765,33 @@ Concurrency criteria (1.8, 2.14, 4.10, 18.7, 18.10, 24.12, DD6) and Migration_Se
 ### Manual checks against the Alpaca sandbox
 
 Not automated. With sandbox keys in `.env`, a developer runs the API locally and checks once: catalog reload, one search, one quote, one candles page, one depth request (record whether a one-sided quote arrives as missing keys or as zeros, see "Market depth"), calendar and clock, one KYC submission, and (with `PRICE_STREAMING_ENABLED=true`) one streaming subscription during market hours. The depth result must also be checked against the contracted plan (A9) before release.
+
+#### Frontend integration correction - 2026-11-29 (live market explorer, MOD-02)
+
+The frontend's live market table (authenticated `/markets` page) called
+`GET /api/v1/public/market-explorer`, a path this backend never implemented
+(no route, no commit in any branch), so the request answered 404 and the table
+showed its "could not refresh" state. No documented endpoint covers that page:
+`/instruments/search` returns no prices, and one `/instruments/{symbol}/quote`
+request per row would multiply Alpaca calls on every 30-second refresh.
+
+New endpoint, with the same authorization as every other market-data route:
+
+| Method | Path | Auth | Permission | Request | Success response | Errors |
+|--------|------|------|------------|---------|------------------|--------|
+| GET | `/instruments/explorer` | user | `market:read` | query `q?` (0-50 after trim), `page` (>=1, default 1), `exchange?` | 200 `ExplorerPageOut {results: [ExplorerAssetOut {symbol, name, exchange, tradable, price, change_ratio, as_of, feed, is_delayed, is_stale}], markets: [MarketOut], total, page, page_size: 50, retrieved_at, market_open: bool | null, quotes_unavailable, source: "alpaca", currency: "USD"}` | 422, 502, 503 |
+
+Rules:
+
+- `q` is optional; an empty value lists the catalog from the start (12.1, 12.2).
+- The page size is the same `PAGE_SIZE` (50) used by `/instruments/search`.
+- Quotes come from one batch snapshot for the page's symbols and `market_open`
+  from one clock call, each with the existing 3-second budget.
+- A provider failure never fails the page: every price becomes null with
+  `quotes_unavailable = true`, and `market_open` becomes null (13.14, 15.2-15.5).
+- `change_ratio` is `(price - previous close) / previous close`, read from the
+  Alpaca snapshot's `prevDailyBar.c`; it is null when either value is missing
+  or the previous close is zero.
+- No new persistence: like the dashboard, this page does not store snapshots.
+- The frontend's `GET /api/v1/public/instruments/{symbol}/logo` fallback remains
+  unimplemented on purpose; the UI already degrades to a two-letter badge.

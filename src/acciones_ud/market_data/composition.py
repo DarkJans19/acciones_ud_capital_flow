@@ -60,6 +60,7 @@ from acciones_ud.market_data.application.catalog import CatalogService
 from acciones_ud.market_data.application.dashboard import DashboardService
 from acciones_ud.market_data.application.depth import DepthService
 from acciones_ud.market_data.application.exchanges import ExchangesService
+from acciones_ud.market_data.application.explorer import ExplorerService
 from acciones_ud.market_data.application.notifier import Notifier
 from acciones_ud.market_data.application.quotes import QuoteService
 from acciones_ud.market_data.application.schedule_admin import ScheduleAdminService
@@ -289,6 +290,22 @@ def exchanges_service(request: Request) -> ExchangesService:
     if isinstance(override, ExchangesService):
         return override
     return ExchangesService(catalog_uow, catalog_service(request))
+
+
+def explorer_service(request: Request) -> ExplorerService:
+    override = _override(request, "explorer_service")
+    if isinstance(override, ExplorerService):
+        return override
+    settings = request.app.state.settings
+    return ExplorerService(
+        catalog_uow,
+        catalog_service(request),
+        data_client(request),
+        broker_market(request),
+        clock(request),
+        settings.alpaca_data_feed,
+        int(settings.price_staleness_threshold_seconds),
+    )
 
 
 def asset_detail_service(request: Request) -> AssetDetailService:
