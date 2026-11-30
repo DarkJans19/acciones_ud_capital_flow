@@ -92,3 +92,12 @@ async def telegram(body: TelegramIn, request: Request, user: User) -> Record:
     from acciones_ud.identity.composition import account_service
 
     return await account_service(request).telegram(user.user_id, body.chat_id)
+
+
+@router.get(
+    "/users/me/telegram", response_model=TelegramIn, responses=error_responses(401, 403, 503)
+)
+async def linked_telegram(request: Request, user: User) -> Record:
+    from acciones_ud.identity.composition import account_service
+
+    return await account_service(request).telegram_chat(user.user_id)

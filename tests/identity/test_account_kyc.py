@@ -162,6 +162,7 @@ async def test_account_defaults_and_atomic_rejection() -> None:
         )
     assert repo.prefs == before and repo.writes == 0
     await service.telegram(repo.user_id, "123456")
+    assert await service.telegram_chat(repo.user_id) == {"chat_id": "123456"}
     result = await service.preferences(
         repo.user_id, [{"event_type": "market_open", "channel": "telegram", "enabled": True}]
     )

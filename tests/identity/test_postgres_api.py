@@ -111,6 +111,10 @@ async def test_full_identity_interests_preferences_and_kyc(postgres_app: object)
         assert (
             await http.put("/api/v1/users/me/telegram", json={"chat_id": "test-chat"})
         ).status_code == 200
+        assert (await http.get("/api/v1/users/me/telegram")).json() == {
+            "chat_id": "test-chat"
+        }
+        assert (await other.get("/api/v1/users/me/telegram")).json() == {"chat_id": None}
         assert (
             await http.put("/api/v1/users/preferences/channels", json=bad_patch)
         ).status_code == 200

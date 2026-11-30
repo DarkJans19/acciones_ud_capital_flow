@@ -50,6 +50,11 @@ class AccountService:
             await work.account.update_user(user_id, {"telegram_chat_id": chat_id})
         return {"chat_id": chat_id}
 
+    async def telegram_chat(self, user_id: UUID) -> Record:
+        async with self.uow() as work:
+            user = await work.account.user(user_id)
+        return {"chat_id": user["telegram_chat_id"]}
+
     async def interests(self, user_id: UUID, values: list[str], level: str) -> Record:
         if level not in {"beginner", "experienced"}:
             from acciones_ud.shared.domain.errors import AppError, ErrorCode
