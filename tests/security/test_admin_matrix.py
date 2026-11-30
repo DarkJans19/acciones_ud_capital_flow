@@ -20,6 +20,7 @@ def test_every_admin_route_against_every_role_and_session(api_settings, role, se
     for name in (
         "admin_fees", "admin_quote", "admin_commissions", "admin_markets", "admin_halts",
         "admin_dispatcher", "admin_trail", "admin_restrictions", "admin_compliance", "admin_kpis",
+        "admin_notifications",
     ):
         setattr(app.state, name, spy)
     user = CurrentUser(

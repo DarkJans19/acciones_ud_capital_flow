@@ -31,3 +31,24 @@ def test_admin_revisions_render_both_directions_offline(revision):
         assert "CREATE VIEW audit_trail" in sql
         assert "UPDATE orders" not in sql  # H3: historical orders never acquire invented terms.
         assert "order_commission_terms_guard" in sql
+
+
+def test_admin_notification_migration_extends_the_event_type_constraint_offline():
+    revision = "0013_admin_notifications"
+    spec = importlib.util.spec_from_file_location(
+        revision, Path("migrations/versions") / f"{revision}.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    buffer = io.StringIO()
+    context = MigrationContext.configure(
+        dialect_name="postgresql", opts={"as_sql": True, "output_buffer": buffer}
+    )
+    with Operations.context(context):
+        module.upgrade()
+        module.downgrade()
+    sql = buffer.getvalue()
+    assert "notifications_event_type_check" in sql
+    assert "admin_announcement" in sql
+    assert "admin_notification_sent" in sql
+    assert "DELETE FROM notifications WHERE event_type = 'admin_announcement'" in sql

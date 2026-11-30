@@ -14,6 +14,11 @@ from acciones_ud.admin.adapters.inbound.http import (
     halts_router,
     kpis_router,
     markets_router,
+    notifications_router,
+)
+from acciones_ud.admin.adapters.outbound.notifications.directory import BroadcastDirectory
+from acciones_ud.admin.adapters.outbound.notifications.market_data_sender import (
+    MarketDataBroadcastSender,
 )
 from acciones_ud.admin.adapters.outbound.orders.platform_ledger import PlatformLedger
 from acciones_ud.admin.adapters.outbound.orders.policy_adapters import (
@@ -39,6 +44,7 @@ from acciones_ud.admin.application.fee_service import FeeService
 from acciones_ud.admin.application.halt_service import HaltService
 from acciones_ud.admin.application.kpi_service import KpiService
 from acciones_ud.admin.application.market_admin_view import MarketAdminView
+from acciones_ud.admin.application.notification_service import NotificationBroadcastService
 from acciones_ud.admin.application.restriction_service import RestrictionService
 from acciones_ud.admin.application.schedule_change_dispatcher import ScheduleChangeDispatcher
 from acciones_ud.admin.application.step_up import StepUp
@@ -49,6 +55,8 @@ from acciones_ud.identity import composition as identity
 from acciones_ud.identity.adapters.outbound.security.cipher import SecretCipher
 from acciones_ud.identity.adapters.outbound.security.totp import TotpProvider
 from acciones_ud.identity.application.order_authorization import OrderTotpService
+from acciones_ud.market_data import composition as market_data
+from acciones_ud.market_data.application.notifier import Notifier
 from acciones_ud.orders.adapters.outbound.identity.totp_verifier import IdentityTotpVerifier
 from acciones_ud.orders.adapters.outbound.persistence.execution_repository import ledger_uow
 from acciones_ud.orders.application.execution_ledger import ExecutionLedger
@@ -101,6 +109,20 @@ def register(app: FastAPI) -> None:
     app.state.admin_commissions = CommissionQueryService(ledger, InstalledLinks(app), users)
     app.state.admin_trail = trail
     app.state.admin_markets = MarketAdminView(admin_uow, markets, clock)
+    app.state.admin_notifications = NotificationBroadcastService(
+        admin_uow,
+        BroadcastDirectory(),
+        MarketDataBroadcastSender(
+            Notifier(
+                market_data.notification_uow,
+                market_data.build_senders(settings),
+                clock,
+            ),
+            market_data.notification_uow,
+        ),
+        step_up,
+        clock,
+    )
     app.state.admin_compliance = ComplianceService(
         admin_uow,
         ledger,
@@ -138,6 +160,7 @@ def register(app: FastAPI) -> None:
         audit_router,
         compliance_router,
         kpis_router,
+        notifications_router,
     ):
         app.include_router(module.router, prefix="/api/v1")
 

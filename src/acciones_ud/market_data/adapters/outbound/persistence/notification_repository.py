@@ -82,9 +82,28 @@ class NotificationRepository:
     async def list_in_app(self, user_id: UUID, limit: int) -> list[Notification]:
         rows = await self.session.execute(
             sa.text(
-                "SELECT id, event_type, payload, created_at FROM notifications "
-                "WHERE user_id = :user ORDER BY created_at DESC LIMIT :limit"
+                "SELECT n.id, n.event_type, n.payload, n.created_at FROM notifications n "
+                "JOIN notification_deliveries d "
+                "ON d.notification_id = n.id AND d.channel = 'in_app' "
+                "WHERE n.user_id = :user ORDER BY n.created_at DESC LIMIT :limit"
             ),
             {"user": user_id, "limit": limit},
         )
         return [_notification(row) for row in rows]
+
+    async def delivery_summary(
+        self, notification_ids: list[UUID]
+    ) -> dict[str, dict[str, int]]:
+        if not notification_ids:
+            return {}
+        rows = await self.session.execute(
+            sa.text(
+                "SELECT channel, status, count(*) AS total FROM notification_deliveries "
+                "WHERE notification_id IN :ids GROUP BY channel, status"
+            ).bindparams(sa.bindparam("ids", expanding=True)),
+            {"ids": notification_ids},
+        )
+        summary: dict[str, dict[str, int]] = {}
+        for channel, status, total in rows:
+            summary.setdefault(str(channel), {})[str(status)] = int(str(total))
+        return summary

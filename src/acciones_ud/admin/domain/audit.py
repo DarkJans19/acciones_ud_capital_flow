@@ -16,6 +16,9 @@ PAYLOAD_KEYS = {
     "compliance_report_generated": frozenset(
         {"report_id", "period_from", "period_to", "rules_version", "content_sha256"}
     ),
+    "admin_notification_sent": frozenset(
+        {"title", "channels", "target_user_id", "recipients", "deliveries"}
+    ),
 }
 SENSITIVE_KEYS = frozenset(
     {

@@ -50,6 +50,17 @@ ROUTES = [
     ("GET", f"/admin/compliance/audit-reports/{IDENT}", "admin:compliance:read", None),
     ("GET", f"/admin/compliance/users/{IDENT}/audit-reports", "admin:compliance:read", None),
     ("GET", "/admin/kpis", "admin:bi", None),
+    (
+        "POST",
+        "/admin/notifications",
+        "admin:users",
+        {
+            "title": "Aviso",
+            "message": "Mensaje",
+            "channels": ["in_app"],
+            "totp_code": "123456",
+        },
+    ),
 ]
 PERMISSIONS = {
     "administrator": {
@@ -61,6 +72,7 @@ PERMISSIONS = {
         "admin:compliance",
         "admin:compliance:read",
         "admin:bi",
+        "admin:users",
     },
     "auditor": {"admin:audit", "admin:compliance:read"},
     "analyst": {"admin:bi"},
@@ -102,6 +114,7 @@ def test_endpoint_access_matrix(api_settings, index, role, session):
         "admin_restrictions",
         "admin_compliance",
         "admin_kpis",
+        "admin_notifications",
     ):
         setattr(app.state, name, spy)
     user = CurrentUser(

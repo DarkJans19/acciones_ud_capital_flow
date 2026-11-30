@@ -14,6 +14,7 @@ from acciones_ud.admin.domain.model import (
     Raw,
     TradingHalt,
 )
+from acciones_ud.admin.domain.notification_broadcast import BroadcastRecipient, DeliveryCount
 from acciones_ud.admin.domain.periods import Period
 from acciones_ud.shared.domain.audit_entry import AuditRecord
 
@@ -127,3 +128,17 @@ class ScheduleChangePort(Protocol):
 class ScheduleNotifierPort(Protocol):
     async def recipients(self) -> list[UUID]: ...
     async def notify(self, user_id: UUID, payload: Raw) -> None: ...
+
+
+class BroadcastDirectoryPort(Protocol):
+    async def all(self) -> list[BroadcastRecipient]: ...
+    async def by_id(self, user_id: UUID) -> BroadcastRecipient | None: ...
+
+
+class BroadcastSenderPort(Protocol):
+    async def send(
+        self,
+        recipients: list[BroadcastRecipient],
+        channels: tuple[str, ...],
+        payload: dict[str, object],
+    ) -> dict[str, DeliveryCount]: ...

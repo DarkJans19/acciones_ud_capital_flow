@@ -302,3 +302,42 @@ class ScheduleChangeOut(AdminOutput):
     dispatched_at: datetime | None
     affected_orders: int | None
     notified_users: int | None
+
+
+NotificationChannel = Literal["in_app", "email", "sms", "telegram"]
+
+
+class AdminNotificationIn(AdminInput):
+    title: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=2000)
+    channels: list[NotificationChannel] = Field(min_length=1, max_length=4)
+    user_id: UUID | None = None
+    totp_code: str | None = Field(default=None, max_length=64, repr=False, exclude=True)
+
+    @field_validator("title", "message")
+    @classmethod
+    def meaningful_text(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Text required")
+        return trimmed
+
+    @field_validator("channels")
+    @classmethod
+    def unique_channels(cls, value: list[NotificationChannel]) -> list[NotificationChannel]:
+        if len(set(value)) != len(value):
+            raise ValueError("Duplicate channel")
+        return value
+
+
+class ChannelDeliveryOut(AdminOutput):
+    sent: int
+    failed: int
+    pending: int
+
+
+class AdminNotificationOut(AdminOutput):
+    target_user_id: UUID | None
+    recipients: int
+    channels: list[NotificationChannel]
+    deliveries: dict[str, ChannelDeliveryOut]

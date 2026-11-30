@@ -181,6 +181,10 @@ class NotificationRepository(Protocol):
 
     async def list_in_app(self, user_id: UUID, limit: int) -> list[Notification]: ...
 
+    async def delivery_summary(
+        self, notification_ids: list[UUID]
+    ) -> dict[str, dict[str, int]]: ...
+
 
 class RecipientDirectory(Protocol):
     async def recipients(self, event_type: str) -> list[Recipient]: ...
