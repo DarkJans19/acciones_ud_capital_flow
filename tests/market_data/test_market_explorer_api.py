@@ -95,7 +95,7 @@ def test_explorer_returns_catalog_quotes_and_markets(api_settings: Settings) -> 
     assert response.status_code == 200
     body = response.json()
     assert body["page"] == 1
-    assert body["page_size"] == 50
+    assert body["page_size"] == 20
     assert body["total"] == 3
     assert body["source"] == "alpaca"
     assert body["currency"] == "USD"

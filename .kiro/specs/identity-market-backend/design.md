@@ -1779,12 +1779,13 @@ New endpoint, with the same authorization as every other market-data route:
 
 | Method | Path | Auth | Permission | Request | Success response | Errors |
 |--------|------|------|------------|---------|------------------|--------|
-| GET | `/instruments/explorer` | user | `market:read` | query `q?` (0-50 after trim), `page` (>=1, default 1), `exchange?` | 200 `ExplorerPageOut {results: [ExplorerAssetOut {symbol, name, exchange, tradable, price, change_ratio, as_of, feed, is_delayed, is_stale}], markets: [MarketOut], total, page, page_size: 50, retrieved_at, market_open: bool | null, quotes_unavailable, source: "alpaca", currency: "USD"}` | 422, 502, 503 |
+| GET | `/instruments/explorer` | user | `market:read` | query `q?` (0-50 after trim), `page` (>=1, default 1), `exchange?` | 200 `ExplorerPageOut {results: [ExplorerAssetOut {symbol, name, exchange, tradable, price, change_ratio, as_of, feed, is_delayed, is_stale}], markets: [MarketOut], total, page, page_size: 20, retrieved_at, market_open: bool | null, quotes_unavailable, source: "alpaca", currency: "USD"}` | 422, 502, 503 |
 
 Rules:
 
 - `q` is optional; an empty value lists the catalog from the start (12.1, 12.2).
-- The page size is the same `PAGE_SIZE` (50) used by `/instruments/search`.
+- The page size is 20: denser than `/instruments/search` (50), because this
+  table sits under the chart.
 - Quotes come from one batch snapshot for the page's symbols and `market_open`
   from one clock call, each with the existing 3-second budget.
 - A provider failure never fails the page: every price becomes null with

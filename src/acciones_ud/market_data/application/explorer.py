@@ -24,11 +24,13 @@ from acciones_ud.market_data.domain.ports import (
     AlpacaDataPort,
     CatalogWorkFactory,
 )
-from acciones_ud.market_data.domain.search import PAGE_SIZE, normalize_optional_query
+from acciones_ud.market_data.domain.search import normalize_optional_query
 from acciones_ud.shared.domain.alpaca_errors import AlpacaError
 from acciones_ud.shared.domain.clock import Clock
 
 QUOTE_TIMEOUT_SECONDS = 3.0
+# Denser than /instruments/search (50): this page sits under a chart.
+EXPLORER_PAGE_SIZE = 20
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,7 @@ class ExplorerService:
         await self.catalog.ensure_fresh()
         async with self.uow() as work:
             instruments, total = await work.instruments.search(
-                normalized, exchange, None, page, PAGE_SIZE
+                normalized, exchange, None, page, EXPLORER_PAGE_SIZE
             )
             markets = await work.instruments.exchanges()
 
@@ -106,7 +108,7 @@ class ExplorerService:
             markets=markets,
             total=total,
             page=page,
-            page_size=PAGE_SIZE,
+            page_size=EXPLORER_PAGE_SIZE,
             retrieved_at=now,
             market_open=market_open,
         )
