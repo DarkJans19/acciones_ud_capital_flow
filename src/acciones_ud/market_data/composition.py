@@ -124,6 +124,7 @@ def build_senders(settings: Any) -> list[ChannelSender]:
             api_key=settings.brevo_api_key.get_secret_value(),
             from_addr=settings.brevo_from or settings.smtp_from or "no-reply@acciones-ud",
             from_name=settings.brevo_from_name,
+            frontend_url=settings.frontend_url,
         )
     elif settings.smtp_host:
         email = SmtpEmailSender(
@@ -134,14 +135,18 @@ def build_senders(settings: Any) -> list[ChannelSender]:
                 settings.smtp_password.get_secret_value() if settings.smtp_password else None
             ),
             from_addr=settings.smtp_from or settings.smtp_user or "no-reply@acciones-ud",
+            frontend_url=settings.frontend_url,
         )
     else:
-        email = LogEmailSender()
+        email = LogEmailSender(settings.frontend_url)
     telegram: ChannelSender
     if settings.telegram_bot_token:
-        telegram = TelegramBotSender(settings.telegram_bot_token.get_secret_value())
+        telegram = TelegramBotSender(
+            settings.telegram_bot_token.get_secret_value(),
+            frontend_url=settings.frontend_url,
+        )
     else:
-        telegram = LogTelegramSender()
+        telegram = LogTelegramSender(settings.frontend_url)
     return [email, SimulatedSmsSender(), telegram]
 
 

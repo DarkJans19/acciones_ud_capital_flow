@@ -1,11 +1,15 @@
 """Sender selection and no-destination handling (14.15-14.18)."""
 
+import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import aiosmtplib
+import httpx
 import pytest
 
 from acciones_ud.config.settings import Settings
+from acciones_ud.market_data.adapters.outbound.senders.brevo import BrevoEmailSender
 from acciones_ud.market_data.adapters.outbound.senders.log import (
     LogEmailSender,
     LogTelegramSender,
@@ -16,6 +20,7 @@ from acciones_ud.market_data.adapters.outbound.senders.telegram import TelegramB
 from acciones_ud.market_data.application.notifier import Notifier
 from acciones_ud.market_data.composition import build_senders
 from acciones_ud.market_data.domain.entities import Notification, Recipient
+from acciones_ud.market_data.domain.notification_templates import DEFAULT_FRONTEND_URL
 from acciones_ud.market_data.domain.notifications import NoDestinationError
 from acciones_ud.market_data.domain.ports import ChannelSender
 from tests.support.clock import FakeClock
@@ -105,3 +110,87 @@ async def test_dispatch_records_no_destination_and_keeps_in_app() -> None:
     assert stored["in_app"] == ("sent", None)
     assert stored["email"] == ("failed", "no_destination")
     assert stored["telegram"] == ("failed", "no_destination")
+
+
+def _price_notification() -> Notification:
+    return Notification(
+        uuid4(),
+        "price_changes",
+        {
+            "symbol": "AAPL",
+            "comparator": "above",
+            "threshold": "200.00",
+            "observed_price": "200.15",
+        },
+        NOW,
+    )
+
+
+async def test_brevo_sends_the_rendered_subject_text_and_html() -> None:
+    captured: dict[str, object] = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, json={"messageId": "1"})
+
+    client = httpx.AsyncClient(
+        base_url="https://api.brevo.com", transport=httpx.MockTransport(handler)
+    )
+    sender = BrevoEmailSender("key", "from@example.test", client=client)
+    recipient = Recipient(uuid4(), frozenset({"email"}), email="to@example.test")
+
+    await sender.send(recipient, _price_notification())
+
+    assert captured["subject"] == "AAPL alcanzó tu objetivo de 200.00 USD"
+    assert "AAPL cotiza en 200.15 USD" in str(captured["textContent"])
+    assert f"Abrir Acciones UD: {DEFAULT_FRONTEND_URL}/dashboard" in str(
+        captured["textContent"]
+    )
+    assert "<html" in str(captured["htmlContent"])
+    assert "AAPL cotiza en 200.15 USD" in str(captured["htmlContent"])
+    assert f'href="{DEFAULT_FRONTEND_URL}/dashboard"' in str(
+        captured["htmlContent"]
+    )
+
+
+async def test_smtp_sends_the_rendered_subject_with_text_and_html(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    async def fake_send(message, **kwargs):
+        captured["message"] = message
+
+    monkeypatch.setattr(aiosmtplib, "send", fake_send)
+    sender = SmtpEmailSender("smtp.example.test", 587, None, None, "from@example.test")
+    recipient = Recipient(uuid4(), frozenset({"email"}), email="to@example.test")
+
+    await sender.send(recipient, _price_notification())
+
+    message = captured["message"]
+    assert message["Subject"] == "AAPL alcanzó tu objetivo de 200.00 USD"
+    body = message.get_body(preferencelist=("plain",)).get_content()
+    assert "AAPL cotiza en 200.15 USD" in body
+    assert f"Abrir Acciones UD: {DEFAULT_FRONTEND_URL}/dashboard" in body
+    html = message.get_body(preferencelist=("html",)).get_content()
+    assert "<html" in html
+    assert f'href="{DEFAULT_FRONTEND_URL}/dashboard"' in html
+
+
+async def test_telegram_sends_the_rendered_html_message() -> None:
+    captured: dict[str, object] = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, json={"ok": True})
+
+    client = httpx.AsyncClient(
+        base_url="https://api.telegram.org", transport=httpx.MockTransport(handler)
+    )
+    sender = TelegramBotSender("123:abc", client=client)
+    recipient = Recipient(uuid4(), frozenset({"telegram"}), telegram_chat_id="42")
+
+    await sender.send(recipient, _price_notification())
+
+    assert captured["parse_mode"] == "HTML"
+    assert captured["chat_id"] == "42"
+    assert "<b>Alerta de precio: AAPL</b>" in str(captured["text"])
+    assert f'<a href="{DEFAULT_FRONTEND_URL}/dashboard">' in str(captured["text"])

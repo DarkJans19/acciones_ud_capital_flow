@@ -5,14 +5,11 @@ from email.message import EmailMessage
 import aiosmtplib
 
 from acciones_ud.market_data.domain.entities import Notification, Recipient
+from acciones_ud.market_data.domain.notification_templates import (
+    DEFAULT_FRONTEND_URL,
+    render_notification,
+)
 from acciones_ud.market_data.domain.notifications import NoDestinationError
-
-
-def _body(notification: Notification) -> str:
-    lines = [f"Event: {notification.event_type}"]
-    for key in sorted(notification.payload):
-        lines.append(f"{key}: {notification.payload[key]}")
-    return "\n".join(lines)
 
 
 class SmtpEmailSender:
@@ -25,21 +22,25 @@ class SmtpEmailSender:
         user: str | None,
         password: str | None,
         from_addr: str,
+        frontend_url: str = DEFAULT_FRONTEND_URL,
     ) -> None:
         self.host = host
         self.port = port
         self.user = user
         self.password = password
         self.from_addr = from_addr
+        self.frontend_url = frontend_url
 
     async def send(self, recipient: Recipient, notification: Notification) -> None:
         if recipient.email is None:
             raise NoDestinationError("recipient has no email address")
+        content = render_notification(notification, self.frontend_url)
         message = EmailMessage()
         message["From"] = self.from_addr
         message["To"] = recipient.email
-        message["Subject"] = f"Acciones UD: {notification.event_type}"
-        message.set_content(_body(notification))
+        message["Subject"] = content.subject
+        message.set_content(content.email_text)
+        message.add_alternative(content.email_html, subtype="html")
         await aiosmtplib.send(
             message,
             hostname=self.host,

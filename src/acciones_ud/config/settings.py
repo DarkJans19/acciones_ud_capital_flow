@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: str | None = None
     refresh_token_ttl_seconds: str | None = None
     cors_allowed_origins: str | None = None
+    frontend_url: str = "https://front-acccionesud.onrender.com"
     totp_encryption_key: SecretStr | None = None
     price_streaming_enabled: str = "false"
     alert_engine_enabled: str = "true"

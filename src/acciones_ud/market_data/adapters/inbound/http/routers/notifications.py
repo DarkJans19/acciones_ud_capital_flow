@@ -24,4 +24,7 @@ async def list_notifications(
     from acciones_ud.market_data.composition import notifier
 
     items = await notifier(request).list_in_app(user.user_id, page_size)
-    return [NotificationOut.of(item) for item in items]
+    return [
+        NotificationOut.of(item, request.app.state.settings.frontend_url)
+        for item in items
+    ]

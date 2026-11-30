@@ -204,6 +204,9 @@ def test_notifications_listing_and_page_size(api_settings: Settings) -> None:
     listed = client.get("/api/v1/notifications").json()
     assert len(listed) == 1
     assert listed[0]["event_type"] == "price_changes"
+    assert listed[0]["title"] == "Alerta de precio: AAPL"
+    assert "AAPL" in listed[0]["body"]
+    assert listed[0]["severity"] == "info"
     assert notifications.deliveries[
         (notifications.items[0].id, "in_app")
     ][0] == "sent"

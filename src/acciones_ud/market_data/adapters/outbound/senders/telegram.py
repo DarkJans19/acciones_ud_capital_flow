@@ -3,16 +3,13 @@
 import httpx
 
 from acciones_ud.market_data.domain.entities import Notification, Recipient
+from acciones_ud.market_data.domain.notification_templates import (
+    DEFAULT_FRONTEND_URL,
+    render_notification,
+)
 from acciones_ud.market_data.domain.notifications import NoDestinationError
 
 API_BASE = "https://api.telegram.org"
-
-
-def _text(notification: Notification) -> str:
-    lines = [f"Event: {notification.event_type}"]
-    for key in sorted(notification.payload):
-        lines.append(f"{key}: {notification.payload[key]}")
-    return "\n".join(lines)
 
 
 def build_client() -> httpx.AsyncClient:
@@ -26,14 +23,25 @@ def build_client() -> httpx.AsyncClient:
 class TelegramBotSender:
     channel = "telegram"
 
-    def __init__(self, token: str, client: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self,
+        token: str,
+        client: httpx.AsyncClient | None = None,
+        frontend_url: str = DEFAULT_FRONTEND_URL,
+    ) -> None:
         self.token = token
         self.client = client
+        self.frontend_url = frontend_url
 
     async def send(self, recipient: Recipient, notification: Notification) -> None:
         if recipient.telegram_chat_id is None:
             raise NoDestinationError("recipient has no telegram chat id")
-        payload = {"chat_id": recipient.telegram_chat_id, "text": _text(notification)}
+        content = render_notification(notification, self.frontend_url)
+        payload = {
+            "chat_id": recipient.telegram_chat_id,
+            "text": content.telegram_text,
+            "parse_mode": "HTML",
+        }
         path = f"/bot{self.token}/sendMessage"
         if self.client is not None:
             response = await self.client.post(path, json=payload)

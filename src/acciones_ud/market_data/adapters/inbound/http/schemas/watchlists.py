@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field
 
 from acciones_ud.market_data.domain.alerts import MAX_THRESHOLD
 from acciones_ud.market_data.domain.entities import Notification, PriceAlert, Watchlist
+from acciones_ud.market_data.domain.notification_templates import (
+    DEFAULT_FRONTEND_URL,
+    render_notification,
+)
 
 
 class WatchlistIn(BaseModel):
@@ -63,12 +67,25 @@ class NotificationOut(BaseModel):
     event_type: str
     payload: dict[str, object]
     created_at: datetime
+    title: str
+    body: str
+    severity: Literal["info", "success", "warning", "error"]
+    action_url: str | None = None
 
     @classmethod
-    def of(cls, notification: Notification) -> "NotificationOut":
+    def of(
+        cls,
+        notification: Notification,
+        frontend_url: str = DEFAULT_FRONTEND_URL,
+    ) -> "NotificationOut":
+        content = render_notification(notification, frontend_url)
         return cls(
             id=str(notification.id),
             event_type=notification.event_type,
             payload=notification.payload,
             created_at=notification.created_at,
+            title=content.title,
+            body=content.body,
+            severity=content.severity,
+            action_url=content.action_url,
         )
