@@ -25,6 +25,7 @@ Broker = Annotated[CurrentUser, Depends(require_broker)]
 From = Annotated[date, Query(alias="from")]
 To = Annotated[date, Query(alias="to")]
 Size = Annotated[int, Query(ge=1, le=100)]
+MAX_QUOTE_VALUE = Decimal("1000000000")
 
 
 @router.get("/commissions/quote", response_model=s.CommissionQuoteOut)
@@ -33,8 +34,8 @@ async def quote(
     user: Trader,
     symbol: str,
     side: str,
-    qty: Annotated[Decimal, Query(gt=0, allow_inf_nan=False)],
-    price: Annotated[Decimal, Query(gt=0, allow_inf_nan=False)],
+    qty: Annotated[Decimal, Query(gt=0, le=MAX_QUOTE_VALUE, allow_inf_nan=False)],
+    price: Annotated[Decimal, Query(gt=0, le=MAX_QUOTE_VALUE, allow_inf_nan=False)],
     with_broker: bool = False,
 ) -> object:
     return canonical_value(

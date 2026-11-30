@@ -89,6 +89,20 @@ class LoginIn(BaseModel):
     email: str
     password: str = Field(repr=False, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def valid_login_email(cls, value: str) -> str:
+        if not rules.valid_email(value):
+            raise ValueError("Invalid email")
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def non_empty_password(cls, value: str) -> str:
+        if not 1 <= len(value) <= 128:
+            raise ValueError("Invalid password")
+        return value
+
 
 class EnrollmentOut(BaseModel):
     secret: str

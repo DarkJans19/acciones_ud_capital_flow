@@ -1,6 +1,6 @@
-"""Executable security expectations, xfail STRICT until their finding is resolved.
+"""Executable security regression tests for AUD-01..AUD-06.
 
-Run with --runxfail to see actual failures. Mocks are explicit, never a live attack.
+Mocks are explicit, never a live attack.
 """
 
 from json import JSONDecodeError
@@ -22,7 +22,6 @@ from tests.admin.fakes import Markets, setup
 from tests.market_data.test_stream_api import make_app
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-01: PATCH absent from CORS allow_methods")
 def test_profile_patch_preflight_is_allowed(api_settings):
     client = TestClient(create_app(api_settings))
     response = client.options(
@@ -46,7 +45,6 @@ def test_profile_patch_preflight_is_allowed(api_settings):
     ],
     ids=["empty-email", "invalid-email", "oversize-email", "empty-password"],
 )
-@pytest.mark.xfail(strict=True, reason="AUD-02: login violates requirement 3.11")
 def test_invalid_login_never_reaches_credential_verification(api_settings, body):
     class AuthSpy(AuthService):
         def __init__(self):
@@ -64,7 +62,6 @@ def test_invalid_login_never_reaches_credential_verification(api_settings, body)
 
 
 @pytest.mark.parametrize("qty,price", [("1e100", "1"), ("1", "1e100"), ("1e999999", "1")])
-@pytest.mark.xfail(strict=True, reason="AUD-03: unbounded quote decimals cause HTTP 500")
 def test_extreme_commission_input_is_a_client_error(api_settings, qty, price):
     uow, clock, actor, _ = setup()
     app = create_app(api_settings)
@@ -81,7 +78,6 @@ def test_extreme_commission_input_is_a_client_error(api_settings, qty, price):
 
 
 @pytest.mark.parametrize("payload", ["[]", "null", "1", '"text"', "{"])
-@pytest.mark.xfail(strict=True, reason="AUD-04: malformed WS frame escapes the protocol loop")
 def test_websocket_invalid_frame_is_handled_without_uncaught_exception(
     api_settings, monkeypatch, payload
 ):
@@ -103,7 +99,6 @@ def test_websocket_invalid_frame_is_handled_without_uncaught_exception(
         pytest.fail("unhandled WebSocket frame parsing exception", pytrace=False)
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-05: WebSocket authorization checked only at handshake")
 def test_websocket_revoked_session_cannot_resubscribe(api_settings, monkeypatch):
     settings = api_settings.model_copy(update={"price_streaming_enabled": "true"})
     app, _ = make_app(settings, monkeypatch)
@@ -133,7 +128,6 @@ def test_websocket_revoked_session_cannot_resubscribe(api_settings, monkeypatch)
             assert reply.get("type") != "subscribed", reply
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-06: password endpoint has no application throttling")
 async def test_login_has_a_bounded_attempt_budget(api_settings):
     class AuthSpy(AuthService):
         def __init__(self):

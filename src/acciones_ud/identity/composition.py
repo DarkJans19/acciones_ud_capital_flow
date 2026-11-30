@@ -39,6 +39,7 @@ from acciones_ud.identity.application.broker_activation import BrokerActivationS
 from acciones_ud.identity.application.kyc import KycService
 from acciones_ud.identity.application.kyc_reconcile import KycReconcileService
 from acciones_ud.identity.application.login import AuthService
+from acciones_ud.identity.application.login_throttle import LoginThrottle
 from acciones_ud.identity.application.rbac_admin import RbacService
 from acciones_ud.identity.application.register import RegistrationService
 from acciones_ud.identity.application.sessions import SessionService
@@ -68,6 +69,11 @@ def register(app: FastAPI) -> None:
     app.include_router(users.router, prefix="/api/v1")
     app.include_router(preferences.router, prefix="/api/v1")
     app.include_router(kyc.router, prefix="/api/v1")
+    settings = app.state.settings
+    app.state.login_throttle = LoginThrottle(
+        settings.login_max_attempts,
+        settings.login_attempt_window_seconds,
+    )
 
 
 @lru_cache

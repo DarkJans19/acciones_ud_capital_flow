@@ -11,6 +11,7 @@ from acciones_ud.identity.adapters.inbound.http.schemas.auth import (
     RegistrationOut,
 )
 from acciones_ud.identity.domain.interests import InterestOptions
+from acciones_ud.shared.domain.errors import AppError, ErrorCode
 from acciones_ud.shared.infrastructure.cookies import set_auth_cookies
 from acciones_ud.shared.infrastructure.http_errors import error_responses
 
@@ -48,16 +49,27 @@ async def register_broker(body: RegisterBrokerIn, request: Request) -> dict[str,
     return await registration_service(request).register_broker(body.model_dump())
 
 
-@router.post("/login", response_model=LoginOut, responses=error_responses(401, 422, 503))
+@router.post("/login", response_model=LoginOut, responses=error_responses(401, 422, 429, 503))
 async def login(body: LoginIn, request: Request) -> dict[str, object]:
     from acciones_ud.identity.composition import auth_service
 
-    return await auth_service(request).login(
-        body.email,
-        body.password,
-        request.client.host if request.client else "",
-        request.headers.get("user-agent", ""),
-    )
+    throttle = request.app.state.login_throttle
+    key = f"{request.client.host if request.client else 'unknown'}:{body.email.strip().lower()}"
+    if not throttle.allow(key):
+        raise AppError(429, ErrorCode.LOGIN_THROTTLED, "Too many login attempts.")
+    try:
+        result = await auth_service(request).login(
+            body.email,
+            body.password,
+            request.client.host if request.client else "",
+            request.headers.get("user-agent", ""),
+        )
+    except AppError as exc:
+        if exc.status == 401:
+            throttle.record_failure(key)
+        raise
+    throttle.reset(key)
+    return result
 
 
 @router.post("/mfa/verify", response_model=MfaVerifyOut, responses=error_responses(401, 422, 503))

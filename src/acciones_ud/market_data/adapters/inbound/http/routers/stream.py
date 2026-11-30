@@ -1,3 +1,4 @@
+import json
 from uuid import uuid4
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -38,7 +39,25 @@ async def market_feed(websocket: WebSocket) -> None:
     await hub.register(client_id, websocket)
     try:
         while True:
-            message = await websocket.receive_json()
+            try:
+                message = await websocket.receive_json()
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                await websocket.close(code=1007)
+                return
+            if not isinstance(message, dict):
+                await websocket.close(code=1003)
+                return
+            try:
+                current = await authenticate_access_token(token, websocket)  # type: ignore[arg-type]
+            except AppError:
+                await websocket.close(code=1008)
+                return
+            if (
+                current.account_status != "active"
+                or "market:read" not in current.permissions
+            ):
+                await websocket.close(code=1008)
+                return
             if message.get("action") != "subscribe":
                 await websocket.send_json({"type": "error", "code": "UNKNOWN_ACTION"})
                 continue
