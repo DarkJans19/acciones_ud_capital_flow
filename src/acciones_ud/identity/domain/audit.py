@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 class AuditAction(StrEnum):
     ADMINISTRATOR_CREATED = "administrator_created"
+    STAFF_ACCOUNT_CREATED = "staff_account_created"
     BROKER_ACTIVATED = "broker_activated"
     PREMIUM_CHANGED = "premium_changed"
     ROLE_ASSIGNMENT_CREATED = "role_assignment_created"
@@ -26,6 +27,7 @@ class AuditAction(StrEnum):
 
 PAYLOAD_KEYS: dict[AuditAction, frozenset[str]] = {
     AuditAction.ADMINISTRATOR_CREATED: frozenset(),
+    AuditAction.STAFF_ACCOUNT_CREATED: frozenset({"role"}),
     AuditAction.BROKER_ACTIVATED: frozenset(
         {"broker_assignment_id", "investor_assignment_id"}
     ),

@@ -126,7 +126,13 @@ async def test_seven_module_journey_and_cross_tenant_denials(
                     transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
                 ))
                 for role in (
-                    "admin", "investor", "other", "broker", "auditor", "analyst", "anonymous"
+                    "admin",
+                    "investor",
+                    "other",
+                    "broker",
+                    "auditor_analyst",
+                    "director",
+                    "anonymous",
                 )
             }
 
@@ -152,7 +158,9 @@ async def test_seven_module_journey_and_cross_tenant_denials(
                 await InstrumentRepository(session).upsert_catalog(market.assets, now)
 
             users = {}
-            for actor in ("admin", "investor", "other", "broker", "auditor", "analyst"):
+            for actor in (
+                "admin", "investor", "other", "broker", "auditor_analyst", "director"
+            ):
                 email = tag + "-" + actor + "@example.com"
                 if actor != "admin":
                     body = {**payload(), "email": email}
@@ -173,7 +181,7 @@ async def test_seven_module_journey_and_cross_tenant_denials(
                 )
                 users[actor] = enrolled["user"]["user_id"]
 
-            for actor in ("auditor", "analyst"):
+            for actor in ("auditor_analyst", "director"):
                 await call("admin", "POST", f"/admin/users/{users[actor]}/roles", 201, json={
                     "role": actor, "valid_from": (now - timedelta(minutes=1)).isoformat(),
                 })
@@ -288,14 +296,30 @@ async def test_seven_module_journey_and_cross_tenant_denials(
                        json={"reason": "Audit complete", "confirmed": True})
             await call("broker", "GET", "/broker/clients/" + users["investor"] + "/orders", 404)
             await call("admin", "GET", "/admin/audit-trail", 200, params=period)
-            await call("auditor", "GET", "/admin/audit-trail", 200, params=period)
-            await call("analyst", "GET", "/admin/kpis", 200, params=period)
-            await call("analyst", "GET", "/admin/audit-trail", 403, params=period)
-            await call("auditor", "GET", "/admin/kpis", 403, params=period)
-            for actor in ("auditor", "analyst"):
+            await call("auditor_analyst", "GET", "/admin/audit-trail", 200, params=period)
+            await call("auditor_analyst", "GET", "/admin/kpis", 200, params=period)
+            await call("auditor_analyst", "GET", "/admin/audit-log", 200)
+            await call("auditor_analyst", "GET", "/admin/users", 200)
+            await call("auditor_analyst", "GET", "/admin/compliance/restrictions", 200)
+            await call("director", "GET", "/admin/commissions", 200, params=period)
+            await call("director", "GET", "/admin/fee-schedules", 200)
+            await call("director", "GET", "/admin/fee-schedules/default/versions", 200)
+            await call("director", "GET", "/admin/audit-trail", 403, params=period)
+            await call("director", "GET", "/admin/audit-log", 403)
+            await call("director", "GET", "/admin/compliance/restrictions", 403)
+            await call("auditor_analyst", "GET", "/admin/commissions", 403, params=period)
+            await call("auditor_analyst", "GET", "/admin/fee-schedules", 403)
+            await call("auditor_analyst", "POST", "/admin/compliance/restrictions", 403,
+                       json={"user_id": users["investor"], "reason": "Must not mutate",
+                             "evidence_text": "Read-only role", "totp_code": "123456"})
+            await call("director", "POST", "/admin/fee-schedules/default/versions", 403,
+                       json={"totp_code": "123456"})
+            for actor in ("auditor_analyst", "director"):
                 await call(actor, "POST", "/admin/trading-halts", 403,
                            json={"scope": "global", "reason": "Must not mutate"})
-            for actor in ("investor", "other", "broker", "admin", "auditor", "analyst"):
+            for actor in (
+                "investor", "other", "broker", "admin", "auditor_analyst", "director"
+            ):
                 await call(actor, "POST", "/auth/logout", 204)
                 await call(actor, "GET", "/users/me", 401)
         finally:

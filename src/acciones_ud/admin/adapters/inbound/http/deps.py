@@ -62,6 +62,7 @@ async def investor(user: Annotated[CurrentUser, Depends(get_current_user)]) -> C
 
 
 FeesAdmin = Annotated[CurrentUser, Depends(capability("admin:fees"))]
+FeesReader = Annotated[CurrentUser, Depends(capability("admin:fees:read"))]
 CommissionsAdmin = Annotated[CurrentUser, Depends(capability("admin:commissions"))]
 MarketsAdmin = Annotated[CurrentUser, Depends(capability("admin:markets"))]
 HaltsAdmin = Annotated[CurrentUser, Depends(capability("admin:halts"))]

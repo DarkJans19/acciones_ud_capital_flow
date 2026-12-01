@@ -109,7 +109,14 @@ def registration_service(request: Request) -> RegistrationService:
     override = getattr(request.app.state, "registration_service", None)
     if isinstance(override, RegistrationService):
         return override
-    return RegistrationService(identity_uow, password_hasher(), SystemClock())
+    settings = request.app.state.settings
+    return RegistrationService(
+        identity_uow,
+        password_hasher(),
+        SystemClock(),
+        SecretCipher(settings.totp_encryption_key.get_secret_value()),
+        TotpProvider(),
+    )
 
 
 def token_codec(request: Request) -> AccessTokenCodec:

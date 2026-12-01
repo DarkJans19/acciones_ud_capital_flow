@@ -43,6 +43,8 @@ def payload() -> dict[str, object]:
         ("investor", "investor", "active"),
         ("broker", None, "pending_broker_activation"),
         ("administrator", "administrator", "active"),
+        ("auditor_analyst", "auditor_analyst", "active"),
+        ("director", "director", "active"),
     ],
 )
 def test_registration_mapping(kind: str, role: str | None, status: str) -> None:

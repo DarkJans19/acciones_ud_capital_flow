@@ -94,7 +94,7 @@ def make_app(
     users: list[dict[str, object]],
     *,
     roles: frozenset[str] = frozenset({"administrator"}),
-    permissions: frozenset[str] = frozenset({"admin:users"}),
+    permissions: frozenset[str] = frozenset({"admin:users:read"}),
     failure: Exception | None = None,
     authenticated: bool = True,
 ) -> TestClient:

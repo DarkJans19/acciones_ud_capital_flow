@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 
 from acciones_ud.admin.adapters.inbound.http import schemas as s
-from acciones_ud.admin.adapters.inbound.http.deps import AuditRoute, FeesAdmin
+from acciones_ud.admin.adapters.inbound.http.deps import AuditRoute, FeesAdmin, FeesReader
 from acciones_ud.admin.domain.reports import canonical_value
 from acciones_ud.shared.infrastructure.http_errors import error_responses
 from acciones_ud.shared.infrastructure.request_meta import request_meta
@@ -18,7 +18,7 @@ router = APIRouter(
 
 
 @router.get("", response_model=s.MatrixOut)
-async def matrix(request: Request, user: FeesAdmin) -> object:
+async def matrix(request: Request, user: FeesReader) -> object:
     return canonical_value(await request.app.state.admin_fees.matrix())
 
 
@@ -26,7 +26,7 @@ async def matrix(request: Request, user: FeesAdmin) -> object:
 async def history(
     scope: str,
     request: Request,
-    user: FeesAdmin,
+    user: FeesReader,
     cursor: str | None = None,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> object:

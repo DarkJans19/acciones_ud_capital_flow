@@ -15,8 +15,8 @@ IDENT = str(UUID(int=1))
 PERIOD = {"from": "2026-11-01", "to": "2026-11-20"}
 DECISION = {"reason": "Approved", "totp_code": "123456"}
 ROUTES = [
-    ("GET", "/admin/fee-schedules", "admin:fees", None),
-    ("GET", "/admin/fee-schedules/default/versions", "admin:fees", None),
+    ("GET", "/admin/fee-schedules", "admin:fees:read", None),
+    ("GET", "/admin/fee-schedules/default/versions", "admin:fees:read", None),
     (
         "POST",
         "/admin/fee-schedules/default/versions",
@@ -65,17 +65,26 @@ ROUTES = [
 PERMISSIONS = {
     "administrator": {
         "admin:fees",
+        "admin:fees:read",
         "admin:commissions",
         "admin:markets",
         "admin:halts",
         "admin:audit",
+        "admin:audit:log",
         "admin:compliance",
         "admin:compliance:read",
         "admin:bi",
         "admin:users",
+        "admin:users:read",
     },
-    "auditor": {"admin:audit", "admin:compliance:read"},
-    "analyst": {"admin:bi"},
+    "auditor_analyst": {
+        "admin:audit",
+        "admin:audit:log",
+        "admin:compliance:read",
+        "admin:bi",
+        "admin:users:read",
+    },
+    "director": {"admin:commissions", "admin:fees:read"},
     "investor": set(),
     "broker": set(),
 }
@@ -167,7 +176,7 @@ def test_endpoint_access_matrix(api_settings, index, role, session):
         assert "sensitive" not in response.text
 
 
-@pytest.mark.parametrize("role", ["auditor", "analyst"])
+@pytest.mark.parametrize("role", ["auditor_analyst", "director"])
 def test_read_roles_cannot_create_privileged_assignments(api_settings, role):
     # Even an erroneous broad permission grant cannot bypass the role check.
     app = create_app(api_settings)
@@ -181,7 +190,7 @@ def test_read_roles_cannot_create_privileged_assignments(api_settings, role):
         frozenset({"admin:rbac", "admin:fees", "admin:compliance", "admin:halts"}),
     )
     client = TestClient(app)
-    for assignment in ("administrator", "auditor", "analyst", "broker"):
+    for assignment in ("administrator", "auditor_analyst", "director", "broker"):
         response = client.post(
             f"/api/v1/admin/users/{IDENT}/roles",
             json={"role": assignment, "valid_from": "2026-11-20T00:00:00Z"},

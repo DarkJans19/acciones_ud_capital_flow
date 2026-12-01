@@ -16,6 +16,8 @@ from acciones_ud.identity.adapters.inbound.http.schemas.admin import (
     PremiumOut,
     RoleAssignmentOut,
     RoleOut,
+    StaffCreateIn,
+    StaffRegistrationOut,
     UserDirectoryEntryOut,
     UserDirectoryPageOut,
     UserDirectoryQueryIn,
@@ -31,6 +33,8 @@ from acciones_ud.shared.infrastructure.http_errors import error_responses
 router = APIRouter(prefix="/admin", tags=["identity administration"])
 RbacUser = Annotated[CurrentUser, Depends(require_permission("admin:rbac"))]
 AdminUser = Annotated[CurrentUser, Depends(require_permission("admin:users"))]
+DirectoryReader = Annotated[CurrentUser, Depends(require_permission("admin:users:read"))]
+AuditLogReader = Annotated[CurrentUser, Depends(require_permission("admin:audit:log"))]
 
 
 @router.post(
@@ -49,6 +53,26 @@ async def create_administrator(
     if "administrator" not in user.roles:
         raise AppError(403, ErrorCode.FORBIDDEN, "Administrator role required.")
     return await registration_service(request).create_administrator(body.model_dump(), user.user_id)
+
+
+@router.post(
+    "/users/staff",
+    status_code=201,
+    response_model=StaffRegistrationOut,
+    responses=error_responses(401, 403, 409, 422, 503),
+)
+async def create_staff(
+    body: StaffCreateIn,
+    request: Request,
+    user: Annotated[CurrentUser, Depends(require_permission("admin:users"))],
+) -> dict[str, object]:
+    from acciones_ud.identity.composition import registration_service
+
+    if "administrator" not in user.roles:
+        raise AppError(403, ErrorCode.FORBIDDEN, "Administrator role required.")
+    payload = body.model_dump()
+    role = str(payload.pop("role"))
+    return await registration_service(request).create_staff(role, payload, user.user_id)
 
 
 @router.post(
@@ -71,7 +95,7 @@ async def activate_broker(user_id: UUID, request: Request, user: AdminUser) -> R
 )
 async def list_users(
     request: Request,
-    user: AdminUser,
+    user: DirectoryReader,
     query: Annotated[UserDirectoryQueryIn, Query()],
 ) -> Record:
     from acciones_ud.identity.composition import user_directory_service
@@ -90,7 +114,7 @@ async def list_users(
     response_model=UserDirectoryEntryOut,
     responses=error_responses(401, 403, 404, 422, 503),
 )
-async def get_user(user_id: UUID, request: Request, user: AdminUser) -> DirectoryEntry:
+async def get_user(user_id: UUID, request: Request, user: DirectoryReader) -> DirectoryEntry:
     from acciones_ud.identity.composition import user_directory_service
 
     return await user_directory_service(request).detail(user_id)
@@ -147,7 +171,7 @@ async def create_assignment(
     from acciones_ud.identity.composition import rbac_service
 
     if (
-        body.role in {"broker", "administrator", "auditor", "analyst"}
+        body.role in {"broker", "administrator", "auditor_analyst", "director"}
         and "administrator" not in user.roles
     ):
         raise AppError(403, ErrorCode.FORBIDDEN, "Administrator role required.")
@@ -235,7 +259,7 @@ async def remove_permission(
 )
 async def audit_log(
     request: Request,
-    user: RbacUser,
+    user: AuditLogReader,
     query: Annotated[AuditLogQueryIn, Query()],
 ) -> Record:
     from acciones_ud.identity.composition import audit_log_service

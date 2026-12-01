@@ -12,10 +12,26 @@ from pydantic import (
     model_validator,
 )
 
+from acciones_ud.identity.adapters.inbound.http.schemas.auth import (
+    RegisterBaseIn,
+    RegistrationOut,
+)
 from acciones_ud.identity.domain.audit import AuditAction, AuditQuery
 from acciones_ud.identity.domain.directory import DirectoryQuery
 from acciones_ud.identity.domain.models import AssignmentStatus
 from acciones_ud.identity.domain.rbac import validate_validity
+
+StaffRole = Literal["administrator", "auditor_analyst", "director"]
+
+
+class StaffCreateIn(RegisterBaseIn):
+    role: StaffRole
+
+
+class StaffRegistrationOut(RegistrationOut):
+    role: StaffRole
+    totp_secret: str = Field(repr=False)
+    otpauth_uri: str = Field(repr=False)
 
 
 class AssignmentIn(BaseModel):
@@ -97,7 +113,9 @@ KycStatus = Literal[
 
 class UserDirectoryQueryIn(BaseModel):
     account_status: Literal["active", "pending_broker_activation"] | None = None
-    role: Literal["investor", "broker", "administrator", "auditor", "analyst"] | None = None
+    role: Literal[
+        "investor", "broker", "administrator", "auditor_analyst", "director"
+    ] | None = None
     q: str | None = None
     # A plain bool would also accept 1, 0, yes, no, on and off (20.9).
     broker_requested: Literal["true", "false"] | None = None
@@ -163,6 +181,7 @@ class UserDirectoryPageOut(BaseModel):
 
 AuditActionCode = Literal[
     "administrator_created",
+    "staff_account_created",
     "broker_activated",
     "premium_changed",
     "role_assignment_created",

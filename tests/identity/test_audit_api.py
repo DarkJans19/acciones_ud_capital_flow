@@ -69,7 +69,7 @@ def entries() -> list[AuditEntry]:
 def make_client(
     settings: Settings,
     *,
-    permissions: frozenset[str] = frozenset({"admin:rbac"}),
+    permissions: frozenset[str] = frozenset({"admin:audit:log"}),
     authenticated: bool = True,
 ) -> TestClient:
     app = create_app(settings)
@@ -109,8 +109,8 @@ def test_listing_requires_authentication(api_settings: Settings) -> None:
     assert client.get("/api/v1/admin/audit-log").status_code == 401
 
 
-def test_listing_requires_admin_rbac(api_settings: Settings) -> None:
-    client = make_client(api_settings, permissions=frozenset({"admin:users"}))
+def test_listing_requires_audit_log_read(api_settings: Settings) -> None:
+    client = make_client(api_settings, permissions=frozenset({"admin:users:read"}))
 
     response = client.get("/api/v1/admin/audit-log")
 

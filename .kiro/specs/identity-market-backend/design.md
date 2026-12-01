@@ -1,11 +1,14 @@
 # Design Document
 
-> Enmienda arquitectónica D3 por MOD-07/H1: se admiten cinco roles; auditor
-> recibe `admin:audit` y `admin:compliance:read`, analyst recibe `admin:bi`.
-> Los permisos de control y `admin:rbac` permanecen reservados a administrator.
-> `protect_permission` aplica listas cerradas antes de abrir la transacción y
-> MOD-07 comprueba permiso y rol en cada endpoint. Esta enmienda prevalece
-> sobre las referencias históricas a exactamente tres roles de este documento.
+> Enmienda arquitectónica D3 por MOD-07/H1 y la revisión `0015`: se admiten
+> cinco roles. `auditor_analyst` reemplaza a auditor y analyst con la unión de
+> sus lecturas (`admin:audit`, `admin:audit:log`, `admin:compliance:read`,
+> `admin:bi`, `admin:users:read`); `director` recibe `admin:commissions` y
+> `admin:fees:read`. Los permisos de control y `admin:rbac` permanecen
+> reservados a administrator. `protect_permission` aplica listas cerradas antes
+> de abrir la transacción y MOD-07 comprueba permiso y rol en cada endpoint.
+> Esta enmienda prevalece sobre las referencias históricas a exactamente tres
+> roles de este documento.
 > Ver [ADR-6 y decisiones MOD-07](../admin-mod-07/implementation-decisions.md).
 
 ## Overview
@@ -634,7 +637,7 @@ Instrument paths use `{symbol}` (Plan Maestro), not a surrogate `instrument_id`:
 
 | Component | Main methods | Requirements |
 |-----------|--------------|--------------|
-| Auth_Service | `register_investor`, `register_broker`, `create_administrator`, `login`, `verify_mfa` (TOTP or recovery code), `regenerate_recovery_codes` | 1, 2.1-2.10, 3, 18 |
+| Auth_Service | `register_investor`, `register_broker`, `create_administrator`, `create_staff` (TOTP provisioning), `login`, `verify_mfa` (TOTP or recovery code), `regenerate_recovery_codes` | 1, 2.1-2.10, 3, 18; revisión 0015 |
 | Session_Service | `refresh`, `list_sessions`, `close_session`, `close_other_sessions`, `logout(access_token, refresh_token)` (optional credentials, DD15) | 4 |
 | RBAC_Service | `list_roles`, `add_permission`, `remove_permission`, `list_assignments`, `create_assignment`, `update_assignment`, `revoke_assignment`, `set_premium` (each writes its Audit_Entry) | 2.11, 2.15, 5, 22.4-22.6, 25.1 |
 | BrokerActivationService (`broker_activation.py`, part of RBAC_Service) | `activate(actor_id, user_id)`: broker + investor assignments and Audit_Entry in one transaction | 2.12-2.14, 2.16, 2.17, 22.7, 25.1 |
@@ -777,8 +780,9 @@ All REST paths are prefixed with `/api/v1`; the WebSocket path is `/ws/v1/market
 | Method | Path | Auth | Permission | Request | Success response | Errors | Req |
 |--------|------|------|------------|---------|------------------|--------|-----|
 | POST | `/admin/users/administrators` | user | `admin:users` | `RegisterBaseIn` | 201 `{user_id, account_status: "active"}` | 409 | 2.2, 2.3, 2.7, 2.9 |
-| GET | `/admin/users` | user | `admin:users` | query `account_status?`, `role?`, `q?` (1-100 after trim), `broker_requested?` (`true` \| `false`), `kyc_status?`, `kyc_link_state?`, `limit?` (1-100, default 50), `offset?` (≥0, default 0) | 200 `UserDirectoryPageOut {items: [UserDirectoryEntryOut], total, limit, offset}` | – | 20.1-20.11, 20.14-20.16, 20.18, 21, 22.3 |
-| GET | `/admin/users/{user_id}` | user | `admin:users` | – | 200 `UserDirectoryEntryOut` | 404 `NOT_FOUND` | 20.12-20.18, 21.1-21.5 |
+| POST | `/admin/users/staff` | user | `admin:users` | `StaffCreateIn` (`RegisterBaseIn` + `role: administrator \| auditor_analyst \| director`) | 201 `StaffRegistrationOut {user_id, account_status, role, totp_secret, otpauth_uri}` | 403, 409, 422 | revisión 0015 (RF-03/44) |
+| GET | `/admin/users` | user | `admin:users:read` | query `account_status?`, `role?`, `q?` (1-100 after trim), `broker_requested?` (`true` \| `false`), `kyc_status?`, `kyc_link_state?`, `limit?` (1-100, default 50), `offset?` (≥0, default 0) | 200 `UserDirectoryPageOut {items: [UserDirectoryEntryOut], total, limit, offset}` | – | 20.1-20.11, 20.14-20.16, 20.18, 21, 22.3 |
+| GET | `/admin/users/{user_id}` | user | `admin:users:read` | – | 200 `UserDirectoryEntryOut` | 404 `NOT_FOUND` | 20.12-20.18, 21.1-21.5 |
 | POST | `/admin/users/{user_id}/broker-activation` | user | `admin:users` | – | 200 `{user_id, account_status: "active", role_assignment: RoleAssignmentOut, investor_assignment: RoleAssignmentOut}` (`role_assignment` is the broker assignment) | 404, 409 `BROKER_NOT_PENDING` | 2.12-2.14, 2.16, 2.17, 22.7, 25.1 |
 | PUT | `/admin/users/{user_id}/premium` | user | `admin:users` | `{is_premium: bool}` | 200 `{user_id, is_premium}` | 404 | 5.11, 5.13 |
 | GET | `/admin/users/{user_id}/roles` | user | `admin:rbac` | – | 200 `[RoleAssignmentOut {id, role, valid_from, valid_to, effective}]` | 404 | 5.7 |
@@ -790,7 +794,9 @@ All REST paths are prefixed with `/api/v1`; the WebSocket path is `/ws/v1/market
 | POST | `/admin/roles/{role}/permissions` | user | `admin:rbac` | `{permission_code}` | 200 `{role, permissions[]}` | 404 `NOT_FOUND` | 5.6, 5.12 |
 | DELETE | `/admin/roles/{role}/permissions/{permission_code}` | user | `admin:rbac` | – | 200 `{role, permissions[]}` | 404 | 5.6, 5.12 |
 | POST | `/admin/kyc/{user_id}/reconcile` | user | `admin:users` | optional `KycReconcileIn {alpaca_account_id?: UUID \| null}` | 200 `{user_id, alpaca_account_id, status, outcome: "linked" \| "already_linked"}` | 404 `NOT_FOUND`, 404 `KYC_RECONCILE_NOT_FOUND`, 409 `KYC_RECONCILE_AMBIGUOUS`, 409 `KYC_ACCOUNT_EXISTS`, 409 `ALPACA_ACCOUNT_IN_USE`, 409 `KYC_SUBMISSION_IN_PROGRESS`, 502, 503 | 24, 25.1 |
-| GET | `/admin/audit-log` | user | `admin:rbac` | query `action?`, `actor_user_id?` (UUID), `target_type?` (`user` \| `role`), `target_id?` (1-100), `limit?` (1-100, default 50), `offset?` (≥0, default 0) | 200 `AuditLogPageOut {items: [AuditEntryOut {id, actor_user_id, action, target_type, target_id, payload, occurred_at}], total, limit, offset}` | – | 25.7-25.13 |
+| GET | `/admin/audit-log` | user | `admin:audit:log` | query `action?`, `actor_user_id?` (UUID), `target_type?` (`user` \| `role`), `target_id?` (1-100), `limit?` (1-100, default 50), `offset?` (≥0, default 0) | 200 `AuditLogPageOut {items: [AuditEntryOut {id, actor_user_id, action, target_type, target_id, payload, occurred_at}], total, limit, offset}` | – | 25.7-25.13 |
+
+`POST /admin/users/staff` (revisión 0015) creates one of the three staff accounts and returns the enrollment material once: it generates a base32 TOTP secret, stores only its Fernet ciphertext in `users.totp_secret_enc`, leaves `totp_confirmed_at` null so the first login verifies the code and issues recovery codes, and appends `staff_account_created` with `{"role": "<code>"}`. The response is the only place the plaintext secret appears; it is never logged or written to the audit payload. `POST /admin/users/administrators` remains as the compatibility alias with lazy enrollment and its original `administrator_created` entry.
 
 `UserDirectoryEntryOut`: `{user_id, email, first_names, last_names, phone, country, account_status, is_premium, roles[], broker_requested, registered_at, kyc_link_state: "none" | "unlinked" | "linked", kyc_alpaca_account_id, kyc_status, kyc_status_updated_at, kyc_status_checked_at, kyc_reserved_at, kyc_created_at}`. Nullable fields are always present (20.2). No endpoint creates, updates or deletes an Audit_Entry (25.12). Every administrative endpoint listed in 25.1 also writes one Audit_Entry on success (see "Audit log of identity administrative actions").
 

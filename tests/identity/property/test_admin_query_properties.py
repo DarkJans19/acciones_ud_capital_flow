@@ -81,7 +81,7 @@ def admin_client() -> TestClient:
         "active",
         False,
         frozenset({"administrator"}),
-        frozenset({"admin:users", "admin:rbac"}),
+        frozenset({"admin:users:read", "admin:audit:log"}),
     )
     app.dependency_overrides[get_current_user] = lambda: current
     return TestClient(app)
