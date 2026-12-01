@@ -4,20 +4,22 @@ from datetime import datetime
 from acciones_ud.identity.domain.models import RoleAssignment
 from acciones_ud.shared.domain.errors import AppError, ErrorCode
 
-# RF-03, MOD-07 H1: read capabilities have a closed role allowlist.
-ADMIN_READ_ROLES = {
+# RF-03, MOD-07 H1/0016: every administrative grant has a closed role allowlist.
+ADMIN_PERMISSION_ROLES = {
     "admin:audit": frozenset({"administrator", "auditor_analyst"}),
     "admin:audit:log": frozenset({"administrator", "auditor_analyst"}),
+    "admin:compliance": frozenset({"administrator", "auditor_analyst"}),
     "admin:compliance:read": frozenset({"administrator", "auditor_analyst"}),
-    "admin:bi": frozenset({"administrator", "auditor_analyst"}),
-    "admin:users:read": frozenset({"administrator", "auditor_analyst"}),
+    "admin:bi": frozenset({"administrator", "auditor_analyst", "director"}),
+    "admin:users:read": frozenset({"administrator", "auditor_analyst", "director"}),
     "admin:commissions": frozenset({"administrator", "director"}),
+    "admin:fees": frozenset({"administrator", "director"}),
     "admin:fees:read": frozenset({"administrator", "director"}),
 }
 
 
 def protect_permission(role: str, permission: str, remove: bool) -> None:
-    allowed = ADMIN_READ_ROLES.get(permission, frozenset({"administrator"}))
+    allowed = ADMIN_PERMISSION_ROLES.get(permission, frozenset({"administrator"}))
     if (not remove and permission.startswith("admin:") and role not in allowed) or (
         remove and role == "administrator" and permission == "admin:rbac"
     ):

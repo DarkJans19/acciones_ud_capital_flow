@@ -1,10 +1,12 @@
 # Requirements Document
 
-> Actualización MOD-07, H1 y revisión `0015` (RF-03/44/45/47, RNF-04): el
+> Actualización MOD-07, H1 y revisión `0016` (RF-03/44/45/47, RNF-04): el
 > conjunto de roles de D3 se amplía con `director` y `auditor_analyst`
 > (fusión de auditor y analyst), asignables únicamente por administrator. No se
-> añaden registros públicos. Sus permisos de lectura y las protecciones de
-> concesión se definen en [las decisiones MOD-07](../admin-mod-07/implementation-decisions.md).
+> añaden registros públicos. `auditor_analyst` recibe `admin:compliance` y
+> `director` recibe `admin:fees`, `admin:bi` y `admin:users:read`, además de sus
+> lecturas; las protecciones de concesión se definen en
+> [las decisiones MOD-07](../admin-mod-07/implementation-decisions.md).
 > Las asignaciones vigentes se migran y la protección del último administrador
 > se conserva. MOD-07 añade asimismo la preferencia `market_schedule_changes`
 > y metadatos de origen a la auditoría administrativa existente.

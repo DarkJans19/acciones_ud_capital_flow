@@ -7,7 +7,7 @@ from fastapi.routing import APIRoute
 
 from acciones_ud.identity.adapters.inbound.http.deps import get_current_user, require_permission
 from acciones_ud.identity.domain.models import CurrentUser
-from acciones_ud.identity.domain.rbac import ADMIN_READ_ROLES
+from acciones_ud.identity.domain.rbac import ADMIN_PERMISSION_ROLES
 from acciones_ud.shared.domain.errors import AppError, ErrorCode
 
 
@@ -39,7 +39,7 @@ def capability(code: str) -> Callable[..., Awaitable[CurrentUser]]:
     ) -> CurrentUser:
         request.state.admin_actor_id = str(user.user_id)
         await require_permission(code)(user)
-        roles = ADMIN_READ_ROLES.get(code, frozenset({"administrator"}))
+        roles = ADMIN_PERMISSION_ROLES.get(code, frozenset({"administrator"}))
         if not user.roles.intersection(roles):
             raise AppError(403, ErrorCode.FORBIDDEN, "Administrative role required.")
         return user

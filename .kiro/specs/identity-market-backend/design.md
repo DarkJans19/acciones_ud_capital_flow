@@ -1,14 +1,14 @@
 # Design Document
 
-> Enmienda arquitectónica D3 por MOD-07/H1 y la revisión `0015`: se admiten
-> cinco roles. `auditor_analyst` reemplaza a auditor y analyst con la unión de
-> sus lecturas (`admin:audit`, `admin:audit:log`, `admin:compliance:read`,
-> `admin:bi`, `admin:users:read`); `director` recibe `admin:commissions` y
-> `admin:fees:read`. Los permisos de control y `admin:rbac` permanecen
-> reservados a administrator. `protect_permission` aplica listas cerradas antes
-> de abrir la transacción y MOD-07 comprueba permiso y rol en cada endpoint.
-> Esta enmienda prevalece sobre las referencias históricas a exactamente tres
-> roles de este documento.
+> Enmienda arquitectónica D3 por MOD-07/H1 y la revisión `0016`: se admiten
+> cinco roles. `auditor_analyst` reemplaza a auditor y analyst con
+> `admin:audit`, `admin:audit:log`, `admin:compliance`, `admin:compliance:read`,
+> `admin:bi` y `admin:users:read`; `director` recibe `admin:commissions`,
+> `admin:fees`, `admin:fees:read`, `admin:bi` y `admin:users:read`. Usuarios,
+> halts, mercados y `admin:rbac` permanecen reservados a administrator.
+> `protect_permission` aplica listas cerradas antes de abrir la transacción y
+> MOD-07 comprueba permiso y rol en cada endpoint. Esta enmienda prevalece sobre
+> las referencias históricas a exactamente tres roles de este documento.
 > Ver [ADR-6 y decisiones MOD-07](../admin-mod-07/implementation-decisions.md).
 
 ## Overview

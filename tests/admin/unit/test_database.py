@@ -268,13 +268,17 @@ async def test_rbac_seed_is_least_privilege(db_session):
     assert {p for role, p in pairs if role == "auditor_analyst"} == {
         "admin:audit",
         "admin:audit:log",
+        "admin:compliance",
         "admin:compliance:read",
         "admin:bi",
         "admin:users:read",
     }
     assert {p for role, p in pairs if role == "director"} == {
         "admin:commissions",
+        "admin:fees",
         "admin:fees:read",
+        "admin:bi",
+        "admin:users:read",
     }
     assert all(
         role in {"administrator", "auditor_analyst", "director"} for role, p in pairs

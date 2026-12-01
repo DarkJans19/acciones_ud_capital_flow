@@ -80,11 +80,18 @@ PERMISSIONS = {
     "auditor_analyst": {
         "admin:audit",
         "admin:audit:log",
+        "admin:compliance",
         "admin:compliance:read",
         "admin:bi",
         "admin:users:read",
     },
-    "director": {"admin:commissions", "admin:fees:read"},
+    "director": {
+        "admin:commissions",
+        "admin:fees",
+        "admin:fees:read",
+        "admin:bi",
+        "admin:users:read",
+    },
     "investor": set(),
     "broker": set(),
 }

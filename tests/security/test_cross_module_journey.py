@@ -304,15 +304,21 @@ async def test_seven_module_journey_and_cross_tenant_denials(
             await call("director", "GET", "/admin/commissions", 200, params=period)
             await call("director", "GET", "/admin/fee-schedules", 200)
             await call("director", "GET", "/admin/fee-schedules/default/versions", 200)
+            await call("director", "GET", "/admin/kpis", 200, params=period)
+            await call("director", "GET", "/admin/users", 200)
             await call("director", "GET", "/admin/audit-trail", 403, params=period)
             await call("director", "GET", "/admin/audit-log", 403)
             await call("director", "GET", "/admin/compliance/restrictions", 403)
             await call("auditor_analyst", "GET", "/admin/commissions", 403, params=period)
             await call("auditor_analyst", "GET", "/admin/fee-schedules", 403)
-            await call("auditor_analyst", "POST", "/admin/compliance/restrictions", 403,
-                       json={"user_id": users["investor"], "reason": "Must not mutate",
-                             "evidence_text": "Read-only role", "totp_code": "123456"})
-            await call("director", "POST", "/admin/fee-schedules/default/versions", 403,
+            await call("auditor_analyst", "POST", "/admin/compliance/restrictions", 422,
+                       json={"user_id": users["investor"], "totp_code": "123456"})
+            await call(
+                "auditor_analyst", "POST",
+                f"/admin/compliance/users/{users['investor']}/audit-reports", 201,
+                json=period,
+            )
+            await call("director", "POST", "/admin/fee-schedules/default/versions", 422,
                        json={"totp_code": "123456"})
             for actor in ("auditor_analyst", "director"):
                 await call(actor, "POST", "/admin/trading-halts", 403,

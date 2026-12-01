@@ -14,19 +14,23 @@ evidencia, indicadores agregados, finanzas y control operativo.
 | Rol | Permisos iniciales MOD-07 |
 | --- | --- |
 | administrator | admin:fees, admin:fees:read, admin:commissions, admin:halts, admin:audit, admin:audit:log, admin:compliance, admin:compliance:read, admin:bi, admin:users:read (además de sus permisos actuales) |
-| auditor_analyst | admin:audit, admin:audit:log, admin:compliance:read, admin:bi, admin:users:read |
-| director | admin:commissions, admin:fees:read |
+| auditor_analyst | admin:audit, admin:audit:log, admin:compliance, admin:compliance:read, admin:bi, admin:users:read |
+| director | admin:commissions, admin:fees, admin:fees:read, admin:bi, admin:users:read |
 
-`admin:compliance` permite restricciones y generación de reportes; las consultas
-requieren `admin:compliance:read`. El rol fusionado no crea reportes ni
-restricciones. `admin:fees` crea y cancela versiones; `admin:fees:read` solo
-consulta la matriz y el historial. `director` no consulta evidencia de auditoría
-ni indicadores. Los permisos de control `admin:*` no se pueden asignar a otros
-roles; los permisos de lectura solo admiten los roles de la tabla. Tampoco se
-puede otorgar `admin:rbac` a otros roles ni retirarlo de administrator. Se
-mantienen investor y broker y la protección del último administrador. Los roles
-`auditor` y `analyst` dejan de existir y sus asignaciones se migran a
-`auditor_analyst`. Se reemplaza así G2/G26, ADR-6 y la Property 18 original.
+`admin:compliance` permite restringir y levantar restricciones (ambas con TOTP)
+y generar reportes (sin TOTP); las consultas requieren
+`admin:compliance:read`. `admin:fees` crea y cancela versiones futuras con TOTP;
+`admin:fees:read` solo consulta la matriz y el historial. `director` lee los
+indicadores de `Resumen & Métricas` (`admin:bi`) y el directorio para la
+información de comisionistas pendientes y la búsqueda (`admin:users:read`), pero
+no activa comisionistas: eso exige `admin:users` y el rol administrator. Cada
+permiso `admin:*` solo se puede conceder a los roles de la allowlist; el resto
+produce `PROTECTED_PERMISSION`. Tampoco se puede otorgar `admin:rbac` a otros
+roles ni retirarlo de administrator. Se mantienen investor y broker y la
+protección del último administrador. Los roles `auditor` y `analyst` dejan de
+existir y sus asignaciones se migran a `auditor_analyst`. La revisión `0016`
+concede los controles de director y del rol fusionado; se reemplaza así G2/G26,
+ADR-6 y la Property 18 original.
 
 ## H3 — Términos económicos inmutables (aprobada)
 

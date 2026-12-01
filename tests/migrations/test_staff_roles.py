@@ -10,11 +10,18 @@ ROLES = {"investor", "broker", "administrator", "director", "auditor_analyst"}
 AUDITOR_ANALYST = {
     "admin:audit",
     "admin:audit:log",
+    "admin:compliance",
     "admin:compliance:read",
     "admin:bi",
     "admin:users:read",
 }
-DIRECTOR = {"admin:commissions", "admin:fees:read"}
+DIRECTOR = {
+    "admin:commissions",
+    "admin:fees",
+    "admin:fees:read",
+    "admin:bi",
+    "admin:users:read",
+}
 ADMINISTRATOR_NEW = {"admin:audit:log", "admin:users:read", "admin:fees:read"}
 
 
@@ -40,23 +47,21 @@ async def test_staff_roles_replace_auditor_and_analyst(db_session: AsyncSession)
     assert not roles.intersection({"auditor", "analyst"})
 
 
-async def test_staff_role_grants_are_read_only(db_session: AsyncSession) -> None:
+async def test_staff_role_grants_match_the_approved_matrix(
+    db_session: AsyncSession,
+) -> None:
     grants = await admin_grants(db_session)
 
     assert grants["auditor_analyst"] == AUDITOR_ANALYST
     assert grants["director"] == DIRECTOR
     assert ADMINISTRATOR_NEW <= grants["administrator"]
-    write = {
-        "admin:fees",
-        "admin:users",
-        "admin:compliance",
-        "admin:halts",
-        "admin:markets",
-        "admin:rbac",
-    }
-    assert not grants["auditor_analyst"].intersection(write)
+    unavailable = {"admin:users", "admin:halts", "admin:markets", "admin:rbac"}
+    assert not grants["auditor_analyst"].intersection(
+        unavailable | {"admin:fees", "admin:commissions"}
+    )
     assert not grants["director"].intersection(
-        write | {"admin:audit", "admin:compliance:read", "admin:bi"}
+        unavailable
+        | {"admin:audit", "admin:audit:log", "admin:compliance", "admin:compliance:read"}
     )
     assert set(grants) <= ROLES
 

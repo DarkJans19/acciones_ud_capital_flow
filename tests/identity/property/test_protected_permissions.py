@@ -37,9 +37,11 @@ def test_closed_administrative_role_allowlist(role, permission, remove):
     read_allowed = {
         "admin:audit": {"administrator", "auditor_analyst"},
         "admin:audit:log": {"administrator", "auditor_analyst"},
+        "admin:compliance": {"administrator", "auditor_analyst"},
         "admin:compliance:read": {"administrator", "auditor_analyst"},
-        "admin:bi": {"administrator", "auditor_analyst"},
-        "admin:users:read": {"administrator", "auditor_analyst"},
+        "admin:bi": {"administrator", "auditor_analyst", "director"},
+        "admin:users:read": {"administrator", "auditor_analyst", "director"},
+        "admin:fees": {"administrator", "director"},
         "admin:fees:read": {"administrator", "director"},
         "admin:commissions": {"administrator", "director"},
     }
