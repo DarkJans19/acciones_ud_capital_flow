@@ -21,6 +21,7 @@ class FakeAuthRepository:
         self.codes: dict[UUID, Record] = {}
         self.sessions: dict[UUID, Record] = {}
         self.refreshes: dict[bytes, Record] = {}
+        self.reset_tokens: dict[bytes, Record] = {}
         self.events: list[Record] = []
 
     async def find_user(self, email: str) -> Record | None:
@@ -140,6 +141,52 @@ class FakeAuthRepository:
                 row["revoked_at"] = now
                 count += 1
         return count
+
+    async def revoke_all(self, user_id: UUID, now: datetime) -> int:
+        count = 0
+        for row in self.sessions.values():
+            if row["user_id"] == user_id and row["revoked_at"] is None:
+                row["revoked_at"] = now
+                count += 1
+        return count
+
+    async def replace_reset_token(
+        self, user_id: UUID, digest: bytes, now: datetime, expires: datetime
+    ) -> None:
+        await self.invalidate_reset_tokens(user_id, now)
+        self.reset_tokens[digest] = {
+            "id": uuid4(),
+            "user_id": user_id,
+            "expires_at": expires,
+            "used_at": None,
+            "invalidated_at": None,
+        }
+
+    async def lock_reset_token(self, digest: bytes) -> Record | None:
+        return self.reset_tokens.get(digest)
+
+    async def consume_reset_token(self, token_id: UUID, now: datetime) -> bool:
+        for row in self.reset_tokens.values():
+            if row["id"] != token_id:
+                continue
+            if (
+                row["used_at"] is not None
+                or row["invalidated_at"] is not None
+                or row["expires_at"] <= now
+            ):
+                return False
+            row["used_at"] = now
+            return True
+        return False
+
+    async def invalidate_reset_tokens(self, user_id: UUID, now: datetime) -> None:
+        for row in self.reset_tokens.values():
+            if (
+                row["user_id"] == user_id
+                and row["used_at"] is None
+                and row["invalidated_at"] is None
+            ):
+                row["invalidated_at"] = now
 
 
 class FakeDirectoryRepository:

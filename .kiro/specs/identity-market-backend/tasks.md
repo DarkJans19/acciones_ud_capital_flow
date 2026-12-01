@@ -968,6 +968,18 @@ Tasks 22-30 implement the `readme_agregar.md` gaps: Requirements 2.12-2.17 (D5),
 
 Final evidence: PostgreSQL 17 disposable, `uv run --no-sync pytest -q --tb=short --disable-warnings`: 761 passed, zero skipped (186.89 s; 2766 warnings). Ruff, strict mypy (347 source files) and `git diff --check` passed. No live services or production data were used; see the integration correction in `design.md` for the file manifest and limitations.
 
+- [x] 31. Password recovery and password change (RF-02, RFP-03)
+  - [x] 31.1 Domain rules, ports, error codes, migration `0014_password_reset`, table metadata and repository operations
+    - _Requirements: 27.2, 27.3, 27.6, 27.8_
+  - [x] 31.2 Email reset-link sender (Brevo, SMTP, log fallback), `PasswordService` and composition settings
+    - _Requirements: 27.1-27.8_
+  - [x] 31.3 HTTP schemas, `/auth/password-reset`, `/auth/password-reset/confirm`, `/users/me/password`, reset throttle and cookie clearing
+    - _Requirements: 27.1, 27.3, 27.4, 27.7_
+  - [x] 31.4 Unit tests and public-route OpenAPI contracts; `ruff` and strict `mypy` pass
+    - _Requirements: 27.1-27.8_
+  - [ ] 31.5 DB-backed reset/change/throttle tests against a disposable PostgreSQL (`TEST_DATABASE_URL`); not executed in this environment
+    - _Requirements: 27.1-27.8_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Property tests for security-critical rules (Properties 4, 5, 6, 7, 9, 13, 31, 33, 34, 35, 36, 44, 48, 49, 50) are not marked optional. Property 5 is required because it also covers recovery-code attempts. Properties 44 (logout cookies), 48 (reconciliation decision table), 49 (audit payload whitelist) and 50 (audit atomicity) are required because they guard session revocation, account linking and the audit trail.

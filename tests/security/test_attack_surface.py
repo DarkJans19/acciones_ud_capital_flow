@@ -15,6 +15,8 @@ PUBLIC = {
     "/api/v1/auth/register/broker",
     "/api/v1/auth/login",
     "/api/v1/auth/mfa/verify",
+    "/api/v1/auth/password-reset",
+    "/api/v1/auth/password-reset/confirm",
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/webhooks/stripe",

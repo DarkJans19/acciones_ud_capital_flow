@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 
 from acciones_ud.identity.adapters.inbound.http.schemas.auth import (
     InterestOptionsOut,
@@ -10,9 +10,14 @@ from acciones_ud.identity.adapters.inbound.http.schemas.auth import (
     RegisterInvestorIn,
     RegistrationOut,
 )
+from acciones_ud.identity.adapters.inbound.http.schemas.password import (
+    PasswordResetAcceptedOut,
+    PasswordResetConfirmIn,
+    PasswordResetIn,
+)
 from acciones_ud.identity.domain.interests import InterestOptions
 from acciones_ud.shared.domain.errors import AppError, ErrorCode
-from acciones_ud.shared.infrastructure.cookies import set_auth_cookies
+from acciones_ud.shared.infrastructure.cookies import clear_auth_cookies, set_auth_cookies
 from acciones_ud.shared.infrastructure.http_errors import error_responses
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -70,6 +75,56 @@ async def login(body: LoginIn, request: Request) -> dict[str, object]:
         raise
     throttle.reset(key)
     return result
+
+
+@router.post(
+    "/password-reset",
+    status_code=202,
+    response_model=PasswordResetAcceptedOut,
+    responses=error_responses(422, 429, 503),
+)
+async def request_password_reset(
+    body: PasswordResetIn, request: Request, background: BackgroundTasks
+) -> dict[str, str]:
+    from acciones_ud.identity.composition import password_service
+
+    throttle = request.app.state.password_reset_throttle
+    key = f"{request.client.host if request.client else 'unknown'}:{body.email.strip().lower()}"
+    if not throttle.allow(key):
+        raise AppError(
+            429,
+            ErrorCode.PASSWORD_RESET_THROTTLED,
+            "Too many password reset requests.",
+        )
+    throttle.record_failure(key)
+    service = password_service(request)
+    delivery = await service.request_reset(
+        body.email,
+        request.client.host if request.client else "",
+        request.headers.get("user-agent", ""),
+    )
+    if delivery is not None:
+        background.add_task(service.deliver, delivery)
+    return {"status": "accepted"}
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=204,
+    responses=error_responses(400, 422, 503),
+)
+async def confirm_password_reset(body: PasswordResetConfirmIn, request: Request) -> Response:
+    from acciones_ud.identity.composition import password_service
+
+    await password_service(request).confirm_reset(
+        body.token,
+        body.new_password,
+        request.client.host if request.client else "",
+        request.headers.get("user-agent", ""),
+    )
+    response = Response(status_code=204)
+    clear_auth_cookies(response, request.app.state.settings)
+    return response
 
 
 @router.post("/mfa/verify", response_model=MfaVerifyOut, responses=error_responses(401, 422, 503))

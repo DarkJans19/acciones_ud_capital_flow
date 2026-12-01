@@ -311,6 +311,14 @@ flowchart TB
 - Errors: the router catches `AppError` with code `DATABASE_UNAVAILABLE`, builds the Error_Body response with the shared builder used by the `AppError` handler, and calls `clear_auth_cookies` on it before returning 503 (4.14). Every other outcome is 204 with both cookies cleared; logout never returns 401 (D10). The transaction rolls back on failure, so no Session changes in the 503 case.
 - OpenAPI: the logout operation documents 204 and 503 only, and both cookie schemes as optional.
 
+### Password recovery and password change (Requirement 27)
+
+`PasswordService` (`identity/application/password.py`) owns both flows and depends on `AuthWorkFactory`, `PasswordHasher`, `TokenGenerator`, `Clock`, `PasswordResetNotifier` and configuration. `request_reset` normalizes the email, audits `unknown_email` for a missing account and always returns the same HTTP result; for an existing account it invalidates previous unused tokens, stores only `TokenGenerator.digest(token)` in `password_reset_tokens` and returns a `ResetDelivery` with the frontend link. The router schedules `deliver` with FastAPI `BackgroundTasks`, so email delivery does not make account existence observable through status or latency; delivery failures are logged by exception type only.
+
+`confirm_reset` locks the token row, applies the pure `password_reset.usable` rule, consumes the token with a conditional UPDATE, hashes the new password, invalidates the remaining tokens, revokes every session and audits the outcome. A rejected attempt commits its `invalid_token` audit row outside the rollback boundary and then raises `PASSWORD_RESET_INVALID`. `change_password` locks the user row, verifies the current password with `PasswordHasher`, and applies the same invalidation and `revoke_all` rules. `AuthRepository.revoke_all` closes every non-revoked session; the existing `AuthContextRepository` rejects the access cookie of a revoked session on the next request.
+
+Email delivery uses `identity/adapters/outbound/email/reset_link.py`: Brevo when `BREVO_API_KEY` is set, SMTP when `SMTP_HOST` is set, otherwise a log fallback that prints the link only when `APP_ENV` is not production. Both flows clear the auth cookies through `shared.infrastructure.cookies.clear_auth_cookies`; the frontend performs the redirect to login after the 204. Reset never changes TOTP or recovery codes: email possession alone must not remove the second factor.
+
 ### Broker registration and activation
 
 - `users.account_status` is `active` or `pending_broker_activation` (check constraint). Investor registration and administrator creation insert `active` (2.9); revision 0002 inserts the initial Administrator as `active` (2.10).
@@ -726,6 +734,8 @@ All REST paths are prefixed with `/api/v1`; the WebSocket path is `/ws/v1/market
 | POST | `/auth/register/broker` | public | – | `RegisterBrokerIn` (= investor fields + `firm_name`, `license_number`) | 201 `{user_id, account_status: "pending_broker_activation"}` | 409 | 2.1, 2.4, 2.6, 2.15 |
 | POST | `/auth/login` | public | – | `{email, password}` | 200 `LoginOut {mfa_token, mfa_expires_at, totp_enrollment: {secret, otpauth_uri} \| null}` | 401 `INVALID_CREDENTIALS` | 3.1, 3.2, 3.5, 3.11 |
 | POST | `/auth/mfa/verify` | public | – | `MfaVerifyIn {mfa_token, code?, recovery_code?}` (exactly one of `code`, `recovery_code`) | 200 `MfaVerifyOut {user: AuthUserOut, recovery_codes: string[10] \| null, recovery_codes_remaining: int \| null}` + `Set-Cookie` access, refresh | 401 `MFA_FAILED` | 3.3, 3.4, 3.6, 3.10, 18.1, 18.3, 18.5, 18.6, 18.9 |
+| POST | `/auth/password-reset` | public | – | `{email}` | 202 `{status: "accepted"}` (identical for unknown emails) | 429 `PASSWORD_RESET_THROTTLED` | 27.1-27.3 |
+| POST | `/auth/password-reset/confirm` | public | – | `{token, new_password, confirm_password}` | 204 + both cookies cleared | 400 `PASSWORD_RESET_INVALID`, 422 | 27.4-27.6 |
 | POST | `/auth/refresh` | refresh | – | – | 200 `{access_expires_at, refresh_expires_at}` + `Set-Cookie` access, refresh | 401 `REFRESH_INVALID` | 4.1, 4.2, 4.8, 4.10 |
 | POST | `/auth/logout` | optional | – | – | 204 + both cookies cleared, for every credential state | 503 `DATABASE_UNAVAILABLE` (both cookies still cleared); never 401 | 4.6, 4.11-4.14 |
 
@@ -737,6 +747,7 @@ All REST paths are prefixed with `/api/v1`; the WebSocket path is `/ws/v1/market
 |--------|------|------|------------|---------|------------------|--------|-----|
 | GET | `/users/me` | user | – | – | 200 `UserMeOut` (see below) | – | 3.8, 6 |
 | PATCH | `/users/me` | user | – | `ProfilePatchIn` (only supplied personal fields) | 200 `PersonalProfileOut {first_names, last_names, phone, country}` | 409 `PROFILE_KYC_LOCKED`, 422 | 26 |
+| POST | `/users/me/password` | user | – | `{current_password, new_password, confirm_password}` | 204 + both cookies cleared | 400 `INVALID_CURRENT_PASSWORD`, 422 | 27.7-27.8 |
 | GET | `/auth/interest-options` | public | – | – | 200 `{markets: string[], sectors: string[]}` | 503 | 11.8 |
 | GET | `/users/preferences/channels` | user | `account:manage` | – | 200 `{preferences: [{event_type, channel, enabled}] × 28}` | – | 7.8 |
 | PUT | `/users/preferences/channels` | user | `account:manage` | `{preferences: [{event_type, channel, enabled: bool}]}` (1..28 items; pairs not listed keep their value) | 200 same as GET | 422 `CHANNEL_NOT_AVAILABLE` | 7.4-7.7 |
@@ -1193,6 +1204,7 @@ uv run alembic current             # show the applied revision
 | `0003_market_data_schema` (`0003_market_data_schema.py`) | `0002_initial_admin` | Creates `markets`, `schedule_overrides`, `instruments`, `catalog_state`, `instrument_snapshots` (including the `feed` check), `market_clock_state`, `watchlists`, `watchlist_items`, `price_alerts`, `notifications`, `notification_deliveries`; enables RLS on each; seeds the Market codes, the `catalog_state` row (`id = 1`) and the `market_clock_state` row (`id = 1`) | Drops those tables in reverse foreign-key order | 13.14, 17.7 |
 | `0004_assignment_cancellation` (`0004_assignment_cancellation.py`, exists) | `0003_market_data_schema` | Adds `role_assignments.status` (default `'ACTIVE'`), `cancelled_at`, `cancelled_by` (FK `users`) and the check `ck_assignment_cancellation` | Drops the check, the foreign key and the three columns | 5.5, 25.1 |
 | `0005_identity_admin_gaps` (`0005_identity_admin_gaps.py`, new) | `0004_assignment_cancellation` | Adds `kyc_accounts.status_checked_at timestamptz null`; creates `admin_audit_log` with its checks and indexes, enables RLS on it (no policies), creates the function `admin_audit_log_immutable()` and a `BEFORE UPDATE OR DELETE` row trigger that raises; creates index `ix_users_created_at_id` | Drops the trigger, the function, `admin_audit_log`, the index and the column (the Audit_Log is lost on downgrade, like the cancellation data of 0004) | 20.1, 23.5, 25.2, 25.3, 25.14, 17.7 |
+| `0014_password_reset` (`0014_password_reset.py`, new) | `0013_admin_notifications` | Creates `password_reset_tokens` (`id`, `user_id` FK cascade, `token_hash` unique, `expires_at`, `used_at`, `invalidated_at`, `created_at`), its partial index and RLS; extends the `auth_events` `kind` check with `password_reset`, `password_change` and the `result` check with `requested`, `invalid_token` | Restores both checks (deleting the new audit rows with the immutable trigger disabled) and drops the table | 27 |
 
 Revision 0005 must revise `0004_assignment_cancellation`, not `0003_market_data_schema`: 0004 already revises 0003, and a second child of 0003 would create two Alembic heads and break `upgrade head`.
 
@@ -1245,6 +1257,10 @@ Loaded by `pydantic-settings` from the environment (and `.env` in development) t
 | `REFRESH_TOKEN_TTL_SECONDS` | ✓ | – | 1-604800; `.env.example` uses 604800 (A7) |
 | `CORS_ALLOWED_ORIGINS` | ✓ | – | comma-separated exact origins allowed for credentialed CORS (17.4); `*` is rejected at startup |
 | `TOTP_ENCRYPTION_KEY` | ✓ | – | Fernet key (DD5) |
+| `PASSWORD_RESET_TTL_MINUTES` | | `30` | Reset token lifetime in minutes (27.2) |
+| `PASSWORD_RESET_MAX_REQUESTS` | | `5` | Reset requests per client IP and submitted email inside the window (27.3) |
+| `PASSWORD_RESET_WINDOW_SECONDS` | | `900` | Reset throttle window (27.3) |
+| `PASSWORD_RESET_PATH` | | `/reset-password` | Frontend route appended to `FRONTEND_URL` for the email link (27.2) |
 | `PRICE_STREAMING_ENABLED` | | `false` | 13.7, 13.10 |
 | `ALERT_ENGINE_ENABLED` | | `true` | disable in tests |
 | `ALERT_EVALUATION_INTERVAL_SECONDS` | | `60` | 10-3600 (14.6) |

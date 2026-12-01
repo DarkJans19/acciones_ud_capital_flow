@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from acciones_ud.identity.adapters.inbound.http.deps import get_current_user, require_permission
+from acciones_ud.identity.adapters.inbound.http.schemas.password import PasswordChangeIn
 from acciones_ud.identity.adapters.inbound.http.schemas.preferences import InterestsIn
 from acciones_ud.identity.adapters.inbound.http.schemas.users import (
     PersonalProfileOut,
@@ -11,6 +12,7 @@ from acciones_ud.identity.adapters.inbound.http.schemas.users import (
 )
 from acciones_ud.identity.domain.auth_ports import Record
 from acciones_ud.identity.domain.models import CurrentUser
+from acciones_ud.shared.infrastructure.cookies import clear_auth_cookies
 from acciones_ud.shared.infrastructure.http_errors import error_responses
 
 router = APIRouter(prefix="/users/me", tags=["account"])
@@ -43,6 +45,26 @@ async def update_profile(
     return await account_service(request).update_profile(
         user.user_id, body.model_dump(exclude_unset=True)
     )
+
+
+@router.post("/password", status_code=204, responses=error_responses(400, 401, 422, 503))
+async def change_password(
+    body: PasswordChangeIn,
+    request: Request,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> Response:
+    from acciones_ud.identity.composition import password_service
+
+    await password_service(request).change_password(
+        user.user_id,
+        body.current_password,
+        body.new_password,
+        request.client.host if request.client else "",
+        request.headers.get("user-agent", ""),
+    )
+    response = Response(status_code=204)
+    clear_auth_cookies(response, request.app.state.settings)
+    return response
 
 
 @router.post("/mfa/recovery-codes", responses=error_responses(401, 409, 503))
