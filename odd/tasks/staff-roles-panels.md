@@ -36,3 +36,6 @@ Branch: `feat/staff-roles-panels`. Delivery: work-unit commits. Test runners: `u
 - V3: disposable PostgreSQL 16 (`tests/db`, port 55432) `uv run pytest -q` -> 921 passed, including revisions 0001-0015, the role/assignment migration, the access matrix and the seven-module journey.
 - V4: DB tests caught a downgrade ordering defect (`auditor`/`analyst` inserted while the new CHECK was still active). Reordered to drop `ck_roles_code` before restoring the obsolete rows; rerun green.
 - V5: staff creation persists the Fernet ciphertext, leaves `totp_confirmed_at` null and writes `staff_account_created` with `{"role"}`; the legacy endpoint keeps lazy enrollment.
+- C1: commit `8b4e4ef` holds the merged role, `director`, revision `0015`, the closed allowlist and the role/spec evidence.
+- C2: commit `7435e31` holds the granular panel read guards, the staff endpoint, TOTP provisioning and the HTTP/DB tests.
+- R1: native assessment returned `medium/under_budget`; it was raised to `high` for security and migration impact. The candidate consent envelope was declined by the user for this change (`declined_this_candidate`), so no review record was created and ordinary repository policy owns delivery.
