@@ -8,9 +8,14 @@ from uuid import UUID
 
 from fastapi import FastAPI, Request
 
-from acciones_ud.config.settings import kyc_refresh_config
+from acciones_ud.config.settings import Settings, kyc_refresh_config
 from acciones_ud.identity.adapters.inbound.jobs.kyc_refresh_job import KycRefreshJob
 from acciones_ud.identity.adapters.outbound.alpaca.accounts_client import AlpacaAccountsClient
+from acciones_ud.identity.adapters.outbound.email.reset_link import (
+    BrevoResetLinkSender,
+    LogResetLinkSender,
+    SmtpResetLinkSender,
+)
 from acciones_ud.identity.adapters.outbound.persistence.account_repository import AccountRepository
 from acciones_ud.identity.adapters.outbound.persistence.audit_log_repository import (
     AuditLogRepository,
@@ -40,13 +45,14 @@ from acciones_ud.identity.application.kyc import KycService
 from acciones_ud.identity.application.kyc_reconcile import KycReconcileService
 from acciones_ud.identity.application.login import AuthService
 from acciones_ud.identity.application.login_throttle import LoginThrottle
+from acciones_ud.identity.application.password import PasswordService
 from acciones_ud.identity.application.rbac_admin import RbacService
 from acciones_ud.identity.application.register import RegistrationService
 from acciones_ud.identity.application.sessions import SessionService
 from acciones_ud.identity.application.user_directory import UserDirectoryService
 from acciones_ud.identity.domain.account_ports import AccountWork
 from acciones_ud.identity.domain.admin_ports import AdminWork, DirectoryWork
-from acciones_ud.identity.domain.auth_ports import AuthWork
+from acciones_ud.identity.domain.auth_ports import AuthWork, PasswordResetNotifier
 from acciones_ud.identity.domain.kyc_ports import KycWork
 from acciones_ud.identity.domain.models import CurrentUser
 from acciones_ud.identity.domain.ports import IdentityUnitOfWork
@@ -73,6 +79,10 @@ def register(app: FastAPI) -> None:
     app.state.login_throttle = LoginThrottle(
         settings.login_max_attempts,
         settings.login_attempt_window_seconds,
+    )
+    app.state.password_reset_throttle = LoginThrottle(
+        settings.password_reset_max_requests,
+        settings.password_reset_window_seconds,
     )
 
 
@@ -159,6 +169,47 @@ def session_service(request: Request) -> SessionService:
         SystemClock(),
         int(settings.access_token_ttl_seconds),
         int(settings.refresh_token_ttl_seconds),
+    )
+
+
+def password_reset_notifier(settings: Settings) -> PasswordResetNotifier:
+    from_addr = settings.brevo_from or settings.smtp_from or "no-reply@acciones-ud"
+    ttl_minutes = settings.password_reset_ttl_minutes
+    if settings.brevo_api_key:
+        return BrevoResetLinkSender(
+            api_key=settings.brevo_api_key.get_secret_value(),
+            from_addr=from_addr,
+            from_name=settings.brevo_from_name,
+            ttl_minutes=ttl_minutes,
+        )
+    if settings.smtp_host:
+        return SmtpResetLinkSender(
+            host=settings.smtp_host,
+            port=int(settings.smtp_port or 587),
+            user=settings.smtp_user,
+            password=(
+                settings.smtp_password.get_secret_value() if settings.smtp_password else None
+            ),
+            from_addr=from_addr,
+            ttl_minutes=ttl_minutes,
+        )
+    return LogResetLinkSender(settings.app_env.lower() not in {"production", "prod"})
+
+
+def password_service(request: Request) -> PasswordService:
+    override = getattr(request.app.state, "password_service", None)
+    if isinstance(override, PasswordService):
+        return override
+    settings = request.app.state.settings
+    return PasswordService(
+        auth_uow,
+        password_hasher(),
+        TokenGenerator(),
+        SystemClock(),
+        password_reset_notifier(settings),
+        settings.password_reset_ttl_minutes * 60,
+        settings.frontend_url,
+        settings.password_reset_path,
     )
 
 

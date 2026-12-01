@@ -289,3 +289,65 @@ class AuthRepository:
             )
         ).all()
         return len(rows)
+
+    async def revoke_all(self, user_id: UUID, now: datetime) -> int:
+        rows = (
+            await self.session.execute(
+                t.sessions.update()
+                .where(t.sessions.c.user_id == user_id, t.sessions.c.revoked_at.is_(None))
+                .values(revoked_at=now)
+                .returning(t.sessions.c.id)
+            )
+        ).all()
+        return len(rows)
+
+    async def replace_reset_token(
+        self, user_id: UUID, digest: bytes, now: datetime, expires: datetime
+    ) -> None:
+        await self.invalidate_reset_tokens(user_id, now)
+        await self.session.execute(
+            t.password_reset_tokens.insert().values(
+                id=uuid4(), user_id=user_id, token_hash=digest, expires_at=expires
+            )
+        )
+
+    async def lock_reset_token(self, digest: bytes) -> Record | None:
+        row = (
+            (
+                await self.session.execute(
+                    sa.select(t.password_reset_tokens)
+                    .where(t.password_reset_tokens.c.token_hash == digest)
+                    .with_for_update()
+                )
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
+    async def consume_reset_token(self, token_id: UUID, now: datetime) -> bool:
+        row = (
+            await self.session.execute(
+                t.password_reset_tokens.update()
+                .where(
+                    t.password_reset_tokens.c.id == token_id,
+                    t.password_reset_tokens.c.used_at.is_(None),
+                    t.password_reset_tokens.c.invalidated_at.is_(None),
+                    t.password_reset_tokens.c.expires_at > now,
+                )
+                .values(used_at=now)
+                .returning(t.password_reset_tokens.c.id)
+            )
+        ).first()
+        return row is not None
+
+    async def invalidate_reset_tokens(self, user_id: UUID, now: datetime) -> None:
+        await self.session.execute(
+            t.password_reset_tokens.update()
+            .where(
+                t.password_reset_tokens.c.user_id == user_id,
+                t.password_reset_tokens.c.used_at.is_(None),
+                t.password_reset_tokens.c.invalidated_at.is_(None),
+            )
+            .values(invalidated_at=now)
+        )

@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     frontend_url: str = "https://front-acccionesud.onrender.com"
     login_max_attempts: int = 10
     login_attempt_window_seconds: int = 900
+    password_reset_ttl_minutes: int = 30
+    password_reset_max_requests: int = 5
+    password_reset_window_seconds: int = 900
+    password_reset_path: str = "/reset-password"
     totp_encryption_key: SecretStr | None = None
     price_streaming_enabled: str = "false"
     alert_engine_enabled: str = "true"

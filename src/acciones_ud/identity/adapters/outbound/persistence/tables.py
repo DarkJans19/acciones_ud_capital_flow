@@ -112,6 +112,17 @@ mfa_challenges = sa.Table(
         for n in ("expires_at", "used_at", "invalidated_at", "created_at")
     ],
 )
+password_reset_tokens = sa.Table(
+    "password_reset_tokens",
+    metadata,
+    sa.Column("id", sa.Uuid()),
+    sa.Column("user_id", sa.Uuid()),
+    sa.Column("token_hash", sa.LargeBinary()),
+    *[
+        sa.Column(n, sa.DateTime(timezone=True))
+        for n in ("expires_at", "used_at", "invalidated_at", "created_at")
+    ],
+)
 mfa_recovery_codes = sa.Table(
     "mfa_recovery_codes",
     metadata,
