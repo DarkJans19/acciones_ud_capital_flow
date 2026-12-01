@@ -19,7 +19,7 @@ Branch: `main`. Delivery: work-unit commits. Test runner: `uv run pytest` (DB te
 
 - T1 (S1-S3, S7-S8) domain rules and ports, migration `0014`, table metadata, repository operations, email sender, request/confirm/change service; route: inline; status: done; evidence: `uv run mypy src` clean.
 - T2 (S4-S5) HTTP schemas, routers, cookie clearing, reset throttle and composition wiring; route: inline; status: done; evidence: OpenAPI contract tests pass.
-- T3 (S6, S9) unit and DB-backed tests, fake repository updates, spec documentation and full checks; route: inline; status: partial; evidence: 845 passed, 52 skipped, 3 contract tests fixed; DB tests written but skipped because `TEST_DATABASE_URL` is unset.
+- T3 (S6, S9) unit and DB-backed tests, fake repository updates, spec documentation and full checks; route: inline; status: partial; evidence: focused 320 passed, 24 skipped; DB tests written but skipped because `TEST_DATABASE_URL` is unset. Native review blocked by an OpenCode provider failure.
 
 ## Log
 
@@ -31,3 +31,7 @@ Branch: `main`. Delivery: work-unit commits. Test runner: `uv run pytest` (DB te
 - V2: `uv run pytest -q` -> 845 passed, 52 skipped, 3 failed in the first run; the three were the OpenAPI public-route contracts, updated to list both reset endpoints. Focused rerun: 19 passed.
 - V3: `tests/identity/test_password_recovery.py` -> 9 passed.
 - V4: `tests/identity/test_password_recovery_postgres.py` -> 3 skipped because `TEST_DATABASE_URL` is unset; migration `0014` and DB behavior remain unverified in this environment.
+- V5: `uv run pytest tests/identity tests/security -q` -> 320 passed, 24 skipped after the OpenAPI public-route updates.
+- C1: commit `98b5d6a` stores and delivers single-use reset tokens; commit `dce2f98` exposes the reset and change endpoints with tests and spec updates.
+- R1: native review `review-100457b991391447` started for both commits (22 files, 1162 lines). All four lens Tasks were refused with `opencode_review_transport_relay_refused (reason: provider_failed)` before reviewer dispatch; STATUS re-offers the same slots. The review authority remains open and no receipt exists. This matches known Gentle AI/OpenCode provider-failure reports (#5687, #4471) and was not worked around.
+- P1: frontend integration remains out of this repository: the `/reset-password` route, the profile password form and the post-204 redirect must consume the two new endpoints. The frontend `contracts/openapi.json` and generated types are now stale.
