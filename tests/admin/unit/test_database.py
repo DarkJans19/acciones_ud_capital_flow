@@ -265,9 +265,20 @@ async def test_rbac_seed_is_least_privilege(db_session):
             )
         )
     ).all()
-    assert {p for role, p in pairs if role == "auditor"} == {"admin:audit", "admin:compliance:read"}
-    assert {p for role, p in pairs if role == "analyst"} == {"admin:bi"}
-    assert all(role in {"administrator", "auditor", "analyst"} for role, p in pairs)
+    assert {p for role, p in pairs if role == "auditor_analyst"} == {
+        "admin:audit",
+        "admin:audit:log",
+        "admin:compliance:read",
+        "admin:bi",
+        "admin:users:read",
+    }
+    assert {p for role, p in pairs if role == "director"} == {
+        "admin:commissions",
+        "admin:fees:read",
+    }
+    assert all(
+        role in {"administrator", "auditor_analyst", "director"} for role, p in pairs
+    )
 
 
 async def test_platform_filtered_ledger_volume_and_kpi_sources(db_session, monkeypatch):

@@ -9,16 +9,22 @@ from acciones_ud.shared.domain.errors import AppError, ErrorCode
 # Feature: admin-mod-07, Property 18: Protección de permisos administrativos
 @settings(max_examples=100)
 @given(
-    st.sampled_from(["investor", "broker", "administrator", "auditor", "analyst"]),
+    st.sampled_from(
+        ["investor", "broker", "administrator", "auditor_analyst", "director"]
+    ),
     st.one_of(
         st.sampled_from(
             [
                 "admin:fees",
+                "admin:fees:read",
                 "admin:audit",
+                "admin:audit:log",
                 "admin:compliance:read",
                 "admin:bi",
                 "admin:rbac",
                 "admin:users",
+                "admin:users:read",
+                "admin:commissions",
                 "admin:compliance",
                 "market:read",
             ]
@@ -29,9 +35,13 @@ from acciones_ud.shared.domain.errors import AppError, ErrorCode
 )
 def test_closed_administrative_role_allowlist(role, permission, remove):
     read_allowed = {
-        "admin:audit": {"administrator", "auditor"},
-        "admin:compliance:read": {"administrator", "auditor"},
-        "admin:bi": {"administrator", "analyst"},
+        "admin:audit": {"administrator", "auditor_analyst"},
+        "admin:audit:log": {"administrator", "auditor_analyst"},
+        "admin:compliance:read": {"administrator", "auditor_analyst"},
+        "admin:bi": {"administrator", "auditor_analyst"},
+        "admin:users:read": {"administrator", "auditor_analyst"},
+        "admin:fees:read": {"administrator", "director"},
+        "admin:commissions": {"administrator", "director"},
     }
     protected = (
         not remove

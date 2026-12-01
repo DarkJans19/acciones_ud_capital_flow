@@ -6,9 +6,13 @@ from acciones_ud.shared.domain.errors import AppError, ErrorCode
 
 # RF-03, MOD-07 H1: read capabilities have a closed role allowlist.
 ADMIN_READ_ROLES = {
-    "admin:audit": frozenset({"administrator", "auditor"}),
-    "admin:compliance:read": frozenset({"administrator", "auditor"}),
-    "admin:bi": frozenset({"administrator", "analyst"}),
+    "admin:audit": frozenset({"administrator", "auditor_analyst"}),
+    "admin:audit:log": frozenset({"administrator", "auditor_analyst"}),
+    "admin:compliance:read": frozenset({"administrator", "auditor_analyst"}),
+    "admin:bi": frozenset({"administrator", "auditor_analyst"}),
+    "admin:users:read": frozenset({"administrator", "auditor_analyst"}),
+    "admin:commissions": frozenset({"administrator", "director"}),
+    "admin:fees:read": frozenset({"administrator", "director"}),
 }
 
 

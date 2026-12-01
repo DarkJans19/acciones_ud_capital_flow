@@ -5,25 +5,28 @@ design.md y tasks.md. Fuente adicional disponible: `.kiro/SAD.tex`.
 
 ## H1 — Separación de responsabilidades (aprobada)
 
-Se incorporan `auditor` y `analyst` como roles asignables exclusivamente por
-administradores mediante RBAC existente; no hay registro público de estos roles.
-RF-03, RF-44, RF-45 y RF-47 del SAD, RNF-04, RNF-05, EC-04 y EC-05 justifican
-separar consulta de evidencia, indicadores agregados y control operativo.
+Se incorporan `auditor_analyst` (fusión de auditor y analyst, revisión `0015`) y
+`director` como roles asignables exclusivamente por administradores mediante
+RBAC existente; no hay registro público de estos roles. RF-03, RF-44, RF-45 y
+RF-47 del SAD, RNF-04, RNF-05, EC-04 y EC-05 justifican separar consulta de
+evidencia, indicadores agregados, finanzas y control operativo.
 
 | Rol | Permisos iniciales MOD-07 |
 | --- | --- |
-| administrator | admin:fees, admin:commissions, admin:halts, admin:audit, admin:compliance, admin:compliance:read, admin:bi (además de sus permisos actuales) |
-| auditor | admin:audit, admin:compliance:read |
-| analyst | admin:bi |
+| administrator | admin:fees, admin:fees:read, admin:commissions, admin:halts, admin:audit, admin:audit:log, admin:compliance, admin:compliance:read, admin:bi, admin:users:read (además de sus permisos actuales) |
+| auditor_analyst | admin:audit, admin:audit:log, admin:compliance:read, admin:bi, admin:users:read |
+| director | admin:commissions, admin:fees:read |
 
 `admin:compliance` permite restricciones y generación de reportes; las consultas
-requieren `admin:compliance:read`. El auditor no crea reportes ni restricciones.
-El analista recibe exclusivamente indicadores agregados, sin identificadores ni
-evidencia individual. Los permisos de control `admin:*` no se pueden asignar a
-otros roles; los permisos de lectura solo admiten los roles de la tabla. Tampoco
-se puede otorgar `admin:rbac` a otros roles ni retirarlo de administrator. Se
-mantienen investor y broker y la protección del último administrador. Se
-reemplaza así G2/G26, ADR-6 y la Property 18 original.
+requieren `admin:compliance:read`. El rol fusionado no crea reportes ni
+restricciones. `admin:fees` crea y cancela versiones; `admin:fees:read` solo
+consulta la matriz y el historial. `director` no consulta evidencia de auditoría
+ni indicadores. Los permisos de control `admin:*` no se pueden asignar a otros
+roles; los permisos de lectura solo admiten los roles de la tabla. Tampoco se
+puede otorgar `admin:rbac` a otros roles ni retirarlo de administrator. Se
+mantienen investor y broker y la protección del último administrador. Los roles
+`auditor` y `analyst` dejan de existir y sus asignaciones se migran a
+`auditor_analyst`. Se reemplaza así G2/G26, ADR-6 y la Property 18 original.
 
 ## H3 — Términos económicos inmutables (aprobada)
 

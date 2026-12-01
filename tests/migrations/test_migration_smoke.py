@@ -87,7 +87,7 @@ def test_admin_downgrade_removes_additional_read_role_grants(migrated_database: 
                 await connection.execute(
                     sa.text(
                         "INSERT INTO role_permissions(role_code,permission_code) "
-                        "VALUES ('auditor','market:read') ON CONFLICT DO NOTHING"
+                        "VALUES ('auditor_analyst','market:read') ON CONFLICT DO NOTHING"
                     )
                 )
         finally:
@@ -99,6 +99,63 @@ def test_admin_downgrade_removes_additional_read_role_grants(migrated_database: 
     assert scalar(migrated_database, "SELECT count(*) FROM roles") == 3
     command.upgrade(config, "head")
     assert scalar(migrated_database, "SELECT count(*) FROM roles") == 5
+
+
+def test_staff_roles_upgrade_migrates_auditor_and_analyst_assignments(
+    migrated_database: str,
+) -> None:
+    from acciones_ud.shared.infrastructure.db import build_engine
+
+    async def prepare() -> None:
+        engine = build_engine(migrated_database)
+        try:
+            async with engine.begin() as connection:
+                user_id = (
+                    await connection.execute(sa.text("SELECT id FROM users LIMIT 1"))
+                ).scalar_one()
+                for role in ("auditor", "analyst"):
+                    await connection.execute(
+                        sa.text(
+                            "INSERT INTO role_assignments(id,user_id,role_code,valid_from) "
+                            "VALUES (gen_random_uuid(), :user_id, :role, now())"
+                        ),
+                        {"user_id": user_id, "role": role},
+                    )
+        finally:
+            await engine.dispose()
+
+    async def cleanup() -> None:
+        engine = build_engine(migrated_database)
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    sa.text("DELETE FROM role_assignments WHERE role_code = 'auditor_analyst'")
+                )
+        finally:
+            await engine.dispose()
+
+    config = Config("alembic.ini")
+    command.downgrade(config, "0014_password_reset")
+    try:
+        asyncio.run(prepare())
+        command.upgrade(config, "head")
+        assert (
+            scalar(
+                migrated_database,
+                "SELECT count(*) FROM role_assignments WHERE role_code = 'auditor_analyst'",
+            )
+            == 2
+        )
+        assert (
+            scalar(
+                migrated_database,
+                "SELECT count(*) FROM roles WHERE code IN ('auditor','analyst')",
+            )
+            == 0
+        )
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(cleanup())
 
 
 def test_failing_ddl_revision_rolls_back_only_that_revision(

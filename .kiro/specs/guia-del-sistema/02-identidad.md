@@ -184,13 +184,14 @@ el instante está en `[valid_from, valid_to)`, o no tiene final.
 | `investor` | Operaciones e información propia de inversión |
 | `broker` | Relación con clientes, propuestas y revisión |
 | `administrator` | Gestión de usuarios, permisos y controles operativos |
-| `auditor` | Auditoría y lectura de compliance |
-| `analyst` | Indicadores agregados |
+| `auditor_analyst` | Auditoría, compliance e indicadores agregados (lectura) |
+| `director` | Comisiones y tarifas (lectura) |
 
-`domain/rbac.py` aplica listas cerradas a permisos administrativos. Auditor no
-puede mutar restricciones ni leer KPI por el solo hecho de ser auditor; analyst
-no obtiene evidencia individual. Tampoco se puede retirar `admin:rbac` al rol
-administrator ni concederlo a otro rol.
+`domain/rbac.py` aplica listas cerradas a permisos administrativos.
+`auditor_analyst` no puede mutar restricciones, tarifas ni usuarios; `director`
+no obtiene evidencia individual ni indicadores. Tampoco se puede retirar
+`admin:rbac` al rol administrator ni concederlo a otro rol. La migración `0015`
+sustituye `auditor` y `analyst` por `auditor_analyst` y migra sus asignaciones.
 
 La regla del último administrador evita dejar el sistema sin administrador
 efectivo. Las pruebas de concurrencia verifican que dos revocaciones no puedan
